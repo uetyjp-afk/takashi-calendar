@@ -486,7 +486,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v37</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v38</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -1911,10 +1911,17 @@ function attachChipDrag(chip, e, dayKey){
 /* Googleカレンダー連携（GISトークン方式） */
 const GCLIENT_ID = "296658765807-qrhcfmtjkjspnv37lomsmk6uremcvrg4.apps.googleusercontent.com";
 let gToken = null, gTokenExp = 0;
+/* Capacitorアプリ版かどうか（アプリ版のオリジンは https://localhost で、
+   Googleの許可画面が外部ブラウザで開くため同期が完了しないことがある） */
+function isNativeApp(){
+  try{ return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }
+  catch(e){ return false; }
+}
 function gSetStatus(t){ const el = $("gStatus"); if(el) el.textContent = t; }
 function gUpdateUI(){
   const disc = $("gDiscBtn"); if(disc) disc.style.display = gToken ? "" : "none";
   if(state.gSyncAt) gSetStatus("最終同期：" + new Date(state.gSyncAt).toLocaleString("ja-JP") + (gToken ? "（連携中）" : ""));
+  else if(isNativeApp()) gSetStatus("アプリ版ではGoogle同期がエラーになることがあります。同期はブラウザ版（uetyjp-afk.github.io/takashi-calendar）で行い、JSONバックアップで移すのが確実です");
 }
 function gEnsureToken(silent){
   return new Promise((resolve, reject)=>{
@@ -2061,13 +2068,20 @@ function gSync(){ return gSyncRun(false); }
 let gAutoTried = false;
 async function gAutoSync(){
   if(gAutoTried) return; gAutoTried = true;
+  if(isNativeApp()) return; /* アプリ版では自動同期しない（許可画面で詰まるため） */
   if(!state.gSyncAt) return;
   if(typeof navigator !== "undefined" && navigator.onLine === false) return;
   for(let i = 0; i < 24 && !(window.google && google.accounts && google.accounts.oauth2); i++) await new Promise(r=>setTimeout(r, 250));
   if(!window.google || !google.accounts || !google.accounts.oauth2) return;
   await gSyncRun(true);
 }
-$("gSyncBtn").addEventListener("click", gSync);
+$("gSyncBtn").addEventListener("click", ()=>{
+  if(isNativeApp()){
+    const openWeb = confirm("アプリ版ではGoogleの許可画面が外部ブラウザで開き、「認証エラー（origin_mismatch）」になることがあります。\n\nブラウザ版を開いて同期しますか？\n（キャンセルを押すと、このままアプリ版で同期を試します）");
+    if(openWeb){ window.open("https://uetyjp-afk.github.io/takashi-calendar/", "_blank"); return; }
+  }
+  gSync();
+});
 $("gDiscBtn").addEventListener("click", ()=>{
   if(gToken && window.google && google.accounts && google.accounts.oauth2){ try{ google.accounts.oauth2.revoke(gToken, ()=>{}); }catch(e){} }
   gToken = null; gTokenExp = 0;
@@ -2184,7 +2198,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v37";
+  $("appVer").textContent = n + " v38";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
