@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>たかしのカレンダー Google連携</title>
+<style>
+  body{font-family:sans-serif;margin:0;padding:32px 20px;text-align:center;color:#333;background:#f4f9ff}
+  h1{font-size:18px}
+  p{font-size:14px;line-height:1.7}
+  a.btn{display:inline-block;margin-top:16px;padding:14px 28px;border-radius:999px;background:#3a7bd5;color:#fff;text-decoration:none;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>📅 たかしのカレンダー</h1>
+<p id="msg">Googleの許可を受け取りました。アプリに戻ります…</p>
+<p><a class="btn" id="backBtn" href="#">アプリに戻る</a></p>
+<script>
+"use strict";
+/* アプリ版(Capacitor)のGoogle同期用の中継ページ。
+   Googleの許可結果はURLの # 以降(フラグメント)で届くためサーバーには送られない。
+   そのままカスタムスキームでアプリへ渡す。 */
+(function(){
+  var hash = location.hash || "";
+  var target = "jp.uetyjp.takashicalendar://oauth" + hash;
+  var btn = document.getElementById("backBtn");
+  btn.href = target;
+  if(!hash || hash.length < 2){
+    document.getElementById("msg").textContent = "このページは、アプリ版のGoogle同期のときに自動で開く中継ページです。アプリから「Googleと同期する」を押してください。";
+    return;
+  }
+  // 履歴にトークンを残さない
+  try{ history.replaceState(null, "", location.pathname); }catch(e){}
+  setTimeout(function(){ location.href = target; }, 300);
+})();
+</script>
+</body>
+</html>
