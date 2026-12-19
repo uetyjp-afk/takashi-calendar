@@ -488,7 +488,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v34</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v35</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -2113,23 +2113,34 @@ function setAppIcon(t){
   try{
     const cv=document.createElement("canvas"); cv.width=512; cv.height=512;
     const x=cv.getContext("2d"); if(!x) return;
-    rr(x,16,16,480,480,110); x.fillStyle=t.soft; x.fill();
-    x.save(); rr(x,66,116,380,330,36); x.clip();
-    x.fillStyle="#ffffff"; x.fillRect(66,116,380,330);
-    x.fillStyle=t.main; x.fillRect(66,116,380,90);
+    rr(x,8,8,496,496,96); x.fillStyle="#f2f5f8"; x.fill();
+    rr(x,56,96,400,360,52); x.fillStyle="#ffffff"; x.fill();
+    x.save(); rr(x,56,96,400,360,52); x.clip();
+    x.fillStyle="#f6534d"; x.fillRect(56,96,400,86);
+    x.fillStyle="#e23f3a"; x.fillRect(56,176,400,6);
     x.restore();
-    x.fillStyle=t.deep; rr(x,140,76,34,76,17); x.fill(); rr(x,338,76,34,76,17); x.fill();
-    x.fillStyle=t.main;
-    x.fill(new Path2D("M256 396c-64-44-96-76-96-112 0-27 20-46 45-46 21 0 40 12 51 30 11-18 30-30 51-30 25 0 45 19 45 46 0 36-32 68-96 112z"));
-    x.fillStyle=t.hero2;
-    [[150,262],[362,262]].forEach(c=>{ x.beginPath(); x.arc(c[0],c[1],11,0,7); x.fill(); });
-    x.fillStyle="#bfe9dd";
-    [[150,330],[362,330]].forEach(c=>{ x.beginPath(); x.arc(c[0],c[1],11,0,7); x.fill(); });
+    [163,351].forEach(cx=>{ x.beginPath(); x.arc(cx,163,26,0,7); x.fillStyle="#26303b"; x.fill();
+      rr(x,cx-13,52,26,114,13); x.fillStyle="#c9d2da"; x.fill();
+      rr(x,cx-8,58,8,102,4); x.fillStyle="#eef3f7"; x.fill(); });
+    x.fillStyle="#1d2b3a"; x.font="800 196px sans-serif"; x.textAlign="center"; x.textBaseline="middle";
+    x.fillText("31",238,320);
+    ["#41556b","#c3ced8","#c3ced8","#c3ced8"].forEach((c,i)=>{ rr(x,196+i*42,418,26,10,5); x.fillStyle=c; x.fill(); });
+    // 小さいムー
+    x.beginPath(); x.arc(402,232,40,0,7); x.fillStyle="#2fbfa5"; x.fill();
+    x.beginPath(); x.ellipse(402,238,29,27,0,0,7); x.fillStyle="#fff6ea"; x.fill();
+    [388,416].forEach(ex=>{ x.beginPath(); x.ellipse(ex,230,4,6,0,0,7); x.fillStyle="#26303b"; x.fill(); });
+    [379,425].forEach(ex=>{ x.beginPath(); x.arc(ex,244,6,0,7); x.fillStyle="#ffb3c9"; x.fill(); });
+    x.beginPath(); x.arc(402,238,12,0.15*Math.PI,0.85*Math.PI); x.strokeStyle="#26303b"; x.lineWidth=4; x.stroke();
+    x.beginPath(); x.moveTo(402,194); x.lineTo(410,180); x.strokeStyle="#2fbfa5"; x.lineWidth=4; x.stroke();
+    x.fillStyle="#f7b731"; x.beginPath();
+    for(let i=0;i<8;i++){ const a=Math.PI/2+i*Math.PI/4, r=i%2?5:13;
+      const px=414+r*Math.cos(a), py=172-r*Math.sin(a); i?x.lineTo(px,py):x.moveTo(px,py); }
+    x.closePath(); x.fill();
     const url=cv.toDataURL("image/png");
     const at=document.querySelector('link[rel="apple-touch-icon"]'); if(at) at.href=url;
     const fav=document.querySelector('link[rel="icon"]'); if(fav){ fav.href=url; fav.type="image/png"; }
     try{
-      const man={name:appName(),short_name:"カレンダー",start_url:"./index.html",display:"standalone",background_color:t.bg,theme_color:t.meta,description:"予定をアイコンで記録するカレンダー",icons:[{src:url,sizes:"512x512",type:"image/png",purpose:"any"}]};
+      const man={name:appName(),short_name:"カレンダー",start_url:"./index.html",display:"standalone",background_color:"#f2f5f8",theme_color:"#f6534d",description:"予定をアイコンで記録するカレンダー",icons:[{src:url,sizes:"512x512",type:"image/png",purpose:"any"}]};
       const ml=document.querySelector('link[rel="manifest"]');
       if(ml) ml.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/json"}));
     }catch(e){}
@@ -2175,7 +2186,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v34";
+  $("appVer").textContent = n + " v35";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
