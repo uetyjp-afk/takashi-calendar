@@ -488,7 +488,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v33</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v34</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -511,6 +511,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     <div class="picker-lbl" style="margin-top:14px">🛟 自動バックアップ（この端末の中）</div>
     <p class="hint">1日1回と、予定が急に減ったときに、自動で控えを残します（直近5世代）。予定が消えたときは、ここから戻せます。</p>
     <div id="genList"></div>
+    <p class="hint" id="lastExportInfo"></p>
     <div class="picker-lbl" style="margin-top:14px">🌦 天気の地域</div>
     <select id="weatherPlaceSel" class="ev-text" style="margin-top:6px"></select>
     <p class="hint">選んだ地域の天気を、日の詳細に出します（16日先まで）。</p>
@@ -733,6 +734,8 @@ function normalize(s){
   s.customStamps = s.customStamps||[];
   s.gTrash = s.gTrash||[];
   s.gSyncAt = s.gSyncAt||0;
+  s.gSyncCount = s.gSyncCount||0;
+  s.lastExportAt = s.lastExportAt||0;
   return s;
 }
 function save(){
@@ -752,6 +755,18 @@ function save(){
   if(newCount > 0 && (!gens[0] || Date.now() - gens[0].at > 20 * 3600 * 1000)){
     snapshotGen(json, newCount);
   }
+}
+function renderExportInfo(){
+  const el = document.getElementById("lastExportInfo"); if(!el) return;
+  const at = state.lastExportAt || 0;
+  if(!at){
+    el.textContent = "ファイルへのバックアップ保存は、まだ記録がありません。ときどき「💾 バックアップ保存」をしておくと、ブラウザのデータ削除にも備えられます。";
+    el.style.color = evCountOf(state) >= 10 ? "#d97706" : "";
+    return;
+  }
+  const days = Math.floor((Date.now() - at) / 86400000);
+  el.textContent = "ファイルへの最終バックアップ：" + new Date(at).toLocaleDateString("ja-JP") + (days >= 30 ? "（" + days + "日前。そろそろ保存しておくと安心です）" : "");
+  el.style.color = days >= 30 ? "#d97706" : "";
 }
 function renderGenList(){
   const box = document.getElementById("genList"); if(!box) return;
@@ -1559,7 +1574,7 @@ $("evDeleteBtn").addEventListener("click", ()=>{
 });
 $("evCancelBtn").addEventListener("click", closeEventEditor);
 $("evOverlay").addEventListener("click", e=>{ if(e.target.id==="evOverlay") closeEventEditor(); });
-$("settingsBtn").addEventListener("click", ()=>{ renderGenList(); $("settingsOverlay").classList.add("on"); });
+$("settingsBtn").addEventListener("click", ()=>{ renderGenList(); renderExportInfo(); $("settingsOverlay").classList.add("on"); });
 $("closeSettingsBtn").addEventListener("click", ()=>$("settingsOverlay").classList.remove("on"));
 $("settingsOverlay").addEventListener("click", e=>{ if(e.target.id==="settingsOverlay") $("settingsOverlay").classList.remove("on"); });
 $("addEventBtn").addEventListener("click", ()=>openEventEditor({date:selKey || todayKey}));
@@ -1972,8 +1987,17 @@ async function gSyncRun(quiet){
   try{
     await gEnsureToken(quiet);
     let pushed = 0, pulled = 0, deleted = 0;
-    const trash = (state.gTrash || []).slice();
+    let trash = (state.gTrash || []).slice();
     if(trash.length > 30) throw new Error("削除待ちが" + trash.length + "件と多いため、同期を止めました。心当たりがなければ、そのままにしてください");
+    // サイトデータ削除などでアプリ側が空・激減しているときは、Google側の予定を消さない。
+    // 削除予約は実行せず破棄し、Googleからの取り込み（復旧）だけを行う。
+    const prevSyncCount = state.gSyncCount || 0;
+    const curCount = evCountOf(state);
+    const recoveryMode = curCount === 0 || (prevSyncCount >= 10 && curCount <= prevSyncCount * 0.3);
+    if(recoveryMode && trash.length){
+      trash = [];
+      state.gTrash = [];
+    }
     for(const gid of trash){
       try{ await gFetch("calendars/primary/events/" + encodeURIComponent(gid), "DELETE"); }
       catch(err){ if(!/40[34]|410/.test(err.message)) throw err; }
@@ -2021,8 +2045,10 @@ async function gSyncRun(quiet){
       }
     }
     state.gSyncAt = Date.now();
+    state.gSyncCount = evCountOf(state);
     save(); renderAll();
-    if(!quiet) toast("Googleと同期しました（送信" + pushed + "件・取込" + pulled + "件" + (deleted ? "・削除" + deleted + "件" : "") + "）📅");
+    if(recoveryMode && pulled > 0) toast("Googleカレンダーから予定を" + pulled + "件戻しました 📅");
+    else if(!quiet) toast("Googleと同期しました（送信" + pushed + "件・取込" + pulled + "件" + (deleted ? "・削除" + deleted + "件" : "") + "）📅");
   }catch(err){
     if(quiet){ gAutoNote = "自動同期できませんでした。設定の「Googleと同期する」を押してください（" + err.message + "）"; }
     else { gSetStatus("同期できませんでした：" + err.message); toast("同期できませんでした：" + err.message); }
@@ -2111,6 +2137,7 @@ function setAppIcon(t){
 }
 
 $("exportBtn").addEventListener("click", ()=>{
+  state.lastExportAt = Date.now(); save(); renderExportInfo();
   const blob = new Blob([JSON.stringify(state,null,2)], {type:"application/json"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -2148,7 +2175,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v33";
+  $("appVer").textContent = n + " v34";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
@@ -2175,6 +2202,17 @@ wpSel.addEventListener("change", ()=>{ state.settings.weatherPlace = wpSel.value
   renderGenList();
   renderAll();
   if(restoredFromGen) setTimeout(()=>toast("予定が消えていたので、自動バックアップから戻しました 🛟"), 600);
+  else if(evCountOf(state) === 0 && gens.length === 0){
+    // サイトデータ削除後はこの状態になる。復旧方法を一度だけ案内する
+    setTimeout(()=>toast("予定が空です。消えた場合は、設定の「📂 バックアップ読込」か「🔄 Googleと同期する」で戻せます"), 900);
+  }else if(gens[0] && gens[0].count >= 10 && evCountOf(state) <= gens[0].count * 0.3){
+    setTimeout(()=>toast("予定が大きく減っています。設定の自動バックアップから戻せます 🛟"), 900);
+  }else{
+    const at = state.lastExportAt || 0;
+    if(evCountOf(state) >= 10 && (!at || Date.now() - at > 45 * 86400000)){
+      setTimeout(()=>toast("そろそろ設定から「💾 バックアップ保存」をしておくと安心です"), 1500);
+    }
+  }
   loadWeather();
   setTimeout(()=>{ gAutoSync(); }, 1200);
 })();
