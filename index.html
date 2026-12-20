@@ -372,6 +372,11 @@ body.has-tpl #trashZone{bottom:calc(140px + env(safe-area-inset-bottom))}
 .so-item .mv button{border:none;background:#eef4fb;color:#3a6db5;border-radius:99px;width:38px;height:32px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
 .so-item .mv button:disabled{opacity:.3;cursor:default}
 .so-reset{margin-top:10px;border:2px solid var(--line);background:#fff;color:var(--sub);border-radius:99px;padding:8px 14px;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.so-item .colordot{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0;margin-left:2px}
+.so-colors{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:8px 4px 10px 38px;border-bottom:1px dashed #f0d7e2}
+.so-colors button{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.so-colors button.sel{box-shadow:0 0 0 2.5px var(--ink);transform:scale(1.12)}
+.so-colors .reset{width:auto;height:auto;border-radius:99px;background:#fff;color:var(--sub);font-family:inherit;font-size:12px;font-weight:700;padding:7px 12px;box-shadow:0 0 0 1.5px var(--line)}
 .so-item .del{flex:none;border:none;background:#fdeef2;color:#d33f6e;border-radius:99px;padding:6px 10px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;margin-left:6px}
 .cu-designs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .cu-designs button{width:46px;height:46px;border:2px solid var(--line);background:#fff;border-radius:12px;padding:7px;cursor:pointer}
@@ -488,7 +493,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v46</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v47</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -533,8 +538,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
     <div class="picker-lbl" style="margin-top:10px">色</div>
     <div id="cuColors" class="cu-colors"></div>
     <button type="button" id="cuAddBtn" class="cu-add">➕ このアイコンを追加</button>
-    <div class="picker-lbl" style="margin-top:14px">🎨 アイコンの並び替え</div>
-    <p class="hint">よく使うアイコンを前の方へ動かせます。並びはカレンダー下のトレイと、予定を入れるときのアイコン選択に反映されます。</p>
+    <div class="picker-lbl" style="margin-top:14px">🎨 アイコンの並び替え・色</div>
+    <p class="hint">よく使うアイコンを前の方へ動かせます。並びはカレンダー下のトレイと、予定を入れるときのアイコン選択に反映されます。色の丸を押すと、そのアイコンで入れた予定の色を変えられます（例：病院はいつも赤）。</p>
     <div id="stampOrderList"></div>
     <button type="button" class="so-reset" id="stampOrderReset">並びを元に戻す</button>
     <p class="hint" id="storageInfo"></p>
@@ -731,6 +736,8 @@ function normalize(s){
   s.todos = s.todos||[];
   s.templates = s.templates||[];
   s.stampOrder = s.stampOrder||[];
+  s.stampColors = (s.stampColors && typeof s.stampColors === "object" && !Array.isArray(s.stampColors)) ? s.stampColors : {};
+  Object.keys(s.stampColors).forEach(k=>{ if(!/^#[0-9a-fA-F]{3,8}$/.test(s.stampColors[k]||"")) delete s.stampColors[k]; });
   s.customStamps = s.customStamps||[];
   s.gTrash = s.gTrash||[];
   s.gSyncAt = s.gSyncAt||0;
@@ -1388,9 +1395,13 @@ function iconName(id){
   return "";
 }
 function iconColor(id){
+  const ov = state.stampColors && state.stampColors[id];
+  if(ov) return ov;
   const st = stampOf(id); if(st) return st.color;
   return "#f4528b";
 }
+/* アイコン色のパレット（予定の色＋アイコンの既定色） */
+const STAMP_COLORS = [...new Set(COLORS.concat(["#e5395f","#f08c00","#d99a06","#4a9fd8","#5aa9e6","#5b6abf","#7a68e0","#7c5cd6","#4a4a68"]))];
 function eventsOn(k){
   return (state.events||[]).filter(e=>e.start<=k && k<=e.end)
     .sort((a,b)=>{
@@ -1777,6 +1788,7 @@ function applyTemplate(t){
   save(); renderAll();
   toast("「" + t.title + "」を入れました ⭐");
 }
+let stampColorOpenId = "";
 function renderStampOrder(){
   const list = $("stampOrderList"); if(!list) return;
   const stamps = orderedStamps();
@@ -1784,8 +1796,15 @@ function renderStampOrder(){
   stamps.forEach((st, i)=>{
     const div = document.createElement("div");
     div.className = "so-item";
-    div.innerHTML = '<span class="ic">'+st.svg+'</span><span class="nm"></span><span class="mv"><button type="button" class="up" aria-label="上へ">↑</button><button type="button" class="dn" aria-label="下へ">↓</button></span>';
+    div.innerHTML = '<span class="ic">'+st.svg+'</span><span class="nm"></span><button type="button" class="colordot" aria-label="色を変える"></button><span class="mv"><button type="button" class="up" aria-label="上へ">↑</button><button type="button" class="dn" aria-label="下へ">↓</button></span>';
     div.querySelector(".nm").textContent = st.name;
+    const dot = div.querySelector(".colordot");
+    dot.style.background = iconColor(st.id);
+    dot.title = st.name + "の色";
+    dot.addEventListener("click", ()=>{
+      stampColorOpenId = (stampColorOpenId === st.id) ? "" : st.id;
+      renderStampOrder();
+    });
     const up = div.querySelector(".up"), dn = div.querySelector(".dn");
     up.disabled = i === 0; dn.disabled = i === stamps.length - 1;
     up.addEventListener("click", ()=>moveStampOrder(i, -1));
@@ -1797,12 +1816,40 @@ function renderStampOrder(){
         if(!confirm("アイコン「" + st.name + "」を削除しますか？（このアイコンで登録した予定は、アイコンなしになります）")) return;
         state.customStamps = (state.customStamps || []).filter(x=>x.id !== st.id);
         state.stampOrder = (state.stampOrder || []).filter(id=>id !== st.id);
+        if(state.stampColors) delete state.stampColors[st.id];
+        if(stampColorOpenId === st.id) stampColorOpenId = "";
         save(); renderStampOrder(); buildTray();
         toast("アイコンを削除しました");
       });
       div.appendChild(del);
     }
     list.appendChild(div);
+    if(stampColorOpenId === st.id){
+      const pal = document.createElement("div");
+      pal.className = "so-colors";
+      STAMP_COLORS.forEach(col=>{
+        const b = document.createElement("button");
+        b.type = "button"; b.style.background = col;
+        if(iconColor(st.id) === col) b.classList.add("sel");
+        b.addEventListener("click", ()=>{
+          state.stampColors = state.stampColors || {};
+          if(col === st.color) delete state.stampColors[st.id];
+          else state.stampColors[st.id] = col;
+          save(); renderStampOrder();
+          toast("「" + st.name + "」の色を変えました 🎨");
+        });
+        pal.appendChild(b);
+      });
+      const rst = document.createElement("button");
+      rst.type = "button"; rst.className = "reset"; rst.textContent = "元の色に戻す";
+      rst.addEventListener("click", ()=>{
+        if(state.stampColors) delete state.stampColors[st.id];
+        save(); renderStampOrder();
+        toast("「" + st.name + "」を元の色に戻しました");
+      });
+      pal.appendChild(rst);
+      list.appendChild(pal);
+    }
   });
 }
 function moveStampOrder(i, dir){
@@ -2217,7 +2264,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v46";
+  $("appVer").textContent = n + " v47";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
