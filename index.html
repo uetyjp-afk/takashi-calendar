@@ -486,7 +486,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v39</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v40</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -1994,9 +1994,16 @@ function gToLocal(ge){
   return t;
 }
 let gAutoNote = "";
+let gSyncRunning = false;
 async function gSyncRun(quiet){
-  const btn = $("gSyncBtn"); if(btn && !quiet) btn.disabled = true;
-  if(!quiet) gSetStatus("Googleと同期中…");
+  if(gSyncRunning){
+    // 同期中（許可待ち）に再び押されたら、アプリ版では許可画面を開き直す
+    if(!quiet && isNativeApp() && window.__nativeGoogleToken) window.__nativeGoogleToken(false).catch(()=>{});
+    return;
+  }
+  gSyncRunning = true;
+  const btn = $("gSyncBtn"); if(btn && !quiet && !isNativeApp()) btn.disabled = true;
+  if(!quiet) gSetStatus(isNativeApp() ? "Googleの許可画面で許可してください（開かないときはもう一度「同期する」を押してください）" : "Googleと同期中…");
   try{
     await gEnsureToken(quiet);
     let pushed = 0, pulled = 0, deleted = 0;
@@ -2066,6 +2073,7 @@ async function gSyncRun(quiet){
     if(quiet){ gAutoNote = "自動同期できませんでした。設定の「Googleと同期する」を押してください（" + err.message + "）"; }
     else { gSetStatus("同期できませんでした：" + err.message); toast("同期できませんでした：" + err.message); }
   }finally{
+    gSyncRunning = false;
     if(btn) btn.disabled = false;
     gUpdateUI();
     if(gAutoNote){ gSetStatus(gAutoNote); gAutoNote = ""; }
@@ -2205,7 +2213,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v39";
+  $("appVer").textContent = n + " v40";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
