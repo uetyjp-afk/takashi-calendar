@@ -82,7 +82,7 @@ header.app p{display:none}
 .day:active{transform:scale(.96)}
 .day .dnum{font-size:12.5px;font-weight:600;line-height:1.25;padding-left:3px}
 .day.sun .dnum{color:var(--sun)} .day.sat .dnum{color:var(--sat)} .day.hol .dnum{color:var(--sun)}
-.day.other{opacity:.5;background:#faf5f6}
+.day.other{opacity:.45;background:#faf5f6}
 .day.today{box-shadow:inset 0 0 0 2px var(--pink)}
 .day.today .dnum{background:var(--pink);color:#fff;border-radius:50%;width:18px;height:18px;padding-left:0;margin-left:1px;display:flex;align-items:center;justify-content:center}
 .day.period{background:var(--pink-soft)}
@@ -486,7 +486,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v43</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v44</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -2213,7 +2213,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v43";
+  $("appVer").textContent = n + " v44";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
