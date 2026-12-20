@@ -486,7 +486,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v40</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v41</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -2213,7 +2213,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v40";
+  $("appVer").textContent = n + " v41";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
