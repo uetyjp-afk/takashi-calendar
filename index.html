@@ -219,13 +219,13 @@ footer.note{text-align:center;color:var(--sub);font-size:10.5px;margin-top:18px;
 /* 予定チップ */
 .day .wx-bg{position:absolute;right:2px;bottom:2px;font-size:13px;line-height:1;opacity:.5;z-index:0;pointer-events:none}
 .day .evts{display:flex;flex-direction:column;gap:1.5px;width:100%;margin-top:1px}
-.evt{display:flex;align-items:center;gap:1px;touch-action:pan-y;cursor:grab;font-size:9px;font-weight:600;letter-spacing:-.02em;line-height:1.25;padding:0 1px;border-radius:3px;max-width:none;min-width:0;box-sizing:border-box;margin:0 -4px;position:relative;z-index:2;min-height:15px}
+.evt{display:flex;align-items:center;gap:1px;touch-action:pan-y;cursor:grab;font-size:8px;font-weight:600;letter-spacing:-.05em;line-height:1.25;padding:0 0 0 1px;border-radius:3px;max-width:none;min-width:0;box-sizing:border-box;margin:0 -4px;position:relative;z-index:2;min-height:15px}
 .evt-tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
 .evt.long{z-index:4}
 .evt-ic{display:inline-flex;width:9.5px;height:9.5px;flex:none}
 .evt-ic svg{width:100%;height:100%}
 .evt-ic span{font-size:10px !important}
-.evt.cont-l{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-4px;padding-left:3px}
+.evt.cont-l{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-4px;padding-left:2px}
 .evt.cont-r{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:-4px}
 .evt-more{font-size:8.5px;color:var(--sub);font-weight:600;padding-left:3px;line-height:1.3}
 .evt.ph{background:transparent;cursor:default}
@@ -486,7 +486,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v44</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v45</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -2213,7 +2213,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v44";
+  $("appVer").textContent = n + " v45";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
