@@ -490,7 +490,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v48</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v49</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -517,6 +517,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
     <div class="picker-lbl" style="margin-top:14px">🌦 天気の地域</div>
     <select id="weatherPlaceSel" class="ev-text" style="margin-top:6px"></select>
     <p class="hint">選んだ地域の天気を、日の詳細に出します（16日先まで）。</p>
+    <div class="picker-lbl" style="margin-top:14px">🔔 通知</div>
+    <div class="ev-allday" style="justify-content:flex-start;gap:12px">
+      <span>終日予定を前日の夜20時に通知</span>
+      <label class="switch"><input type="checkbox" id="notifyToggle" checked><span class="tr"></span></label>
+    </div>
+    <p class="hint" id="notifyHint">終日予定の前日20:00に、スマホの通知でお知らせします（アプリ版のみ）。</p>
     <div class="picker-lbl" style="margin-top:14px">📅 Googleカレンダー連携</div>
     <p class="hint" id="gStatus">未連携（「同期する」を押すと、Googleの許可画面が出ます）</p>
     <div class="backup-btns">
@@ -728,7 +734,7 @@ async function initData(){
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
 }
 function normalize(s){
-  s.settings = Object.assign({theme:"blue", weatherPlace:"広島市", view:"month", ownerName:"たかし"}, s.settings||{});
+  s.settings = Object.assign({theme:"blue", weatherPlace:"広島市", view:"month", ownerName:"たかし", notifyAllDay:true}, s.settings||{});
   s.events = s.events||[];
   s.todos = s.todos||[];
   s.templates = s.templates||[];
@@ -758,6 +764,122 @@ function save(){
   // 1日1回、自動で控えを残す
   if(newCount > 0 && (!gens[0] || Date.now() - gens[0].at > 20 * 3600 * 1000)){
     snapshotGen(json, newCount);
+  }
+  scheduleNotificationsSoon(); // 予定の追加・編集・削除・同期に通知を追随させる
+}
+
+/* 通知（アプリ版のみ）：終日予定を前日の夜20時に知らせる。
+   Web版では何もしない（設定だけ保存される）。時刻付き予定は対象外。 */
+function notifyPlugin(){
+  try{
+    if(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()){
+      return (window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null;
+    }
+  }catch(e){}
+  return null;
+}
+function notifyIdFor(e){
+  // 予定IDと開始日から決まる通知ID（編集しても同じIDで置き換わる）
+  const s = String(e.id || "") + "|" + String(e.start || "");
+  let h = 5381;
+  for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  return (h % 2000000000) + 1;
+}
+function desiredNotifications(){
+  const now = Date.now();
+  const list = [];
+  (state.events || []).forEach(e=>{
+    if(!e || e.allDay === false || !e.start) return; // 終日予定だけ
+    const d = parseKey(e.start);
+    if(isNaN(d)) return;
+    const at = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 20, 0, 0); // 前日20:00
+    if(at.getTime() <= now + 60000) return; // 過ぎた通知は予約しない
+    const wd = "日月火水木金土"[d.getDay()];
+    list.push({
+      id: notifyIdFor(e),
+      title: "明日の予定：" + (e.title || "（無題）"),
+      body: (d.getMonth() + 1) + "月" + d.getDate() + "日（" + wd + "）の終日予定です" + (e.place ? "　📍" + e.place : ""),
+      at: at.getTime(),
+      eventId: e.id || ""
+    });
+  });
+  list.sort((a, b)=>a.at - b.at);
+  return list.slice(0, 60); // 近い順に最大60件（開くたびに先の分も予約し直す）
+}
+let notifyTimer = null, notifyBusy = false, notifyAgain = false;
+function scheduleNotificationsSoon(){
+  if(notifyTimer) return;
+  notifyTimer = setTimeout(()=>{ notifyTimer = null; scheduleNotifications(); }, 800);
+}
+async function scheduleNotifications(){
+  const LN = notifyPlugin();
+  if(!LN) return;
+  if(notifyBusy){ notifyAgain = true; return; }
+  notifyBusy = true;
+  try{
+    const enabled = state.settings.notifyAllDay !== false;
+    const desired = enabled ? desiredNotifications() : [];
+    if(enabled){
+      const perm = await LN.checkPermissions();
+      if(!perm || perm.display !== "granted") return; // 許可がない間は予約しない
+    }
+    let exact = false;
+    try{
+      if(LN.checkExactNotificationSetting){
+        const ex = await LN.checkExactNotificationSetting();
+        exact = !!(ex && ex.exact_alarm === "granted");
+      }
+    }catch(e){}
+    // 既存の予約と比べて、不要・変更分だけ取り消し、新規・変更分だけ予約する
+    let pending = [];
+    try{ const p = await LN.getPending(); pending = (p && p.notifications) || []; }catch(e){}
+    const want = {};
+    desired.forEach(n=>{ want[n.id] = n; });
+    const cancel = [], add = [];
+    const have = {};
+    pending.forEach(p=>{
+      const at = p.schedule && p.schedule.at ? new Date(p.schedule.at).getTime() : 0;
+      have[p.id] = { title: p.title, body: p.body, at: at };
+      const w = want[p.id];
+      if(!w || w.title !== p.title || w.body !== p.body || Math.abs(w.at - at) > 1000) cancel.push({ id: p.id });
+    });
+    desired.forEach(n=>{
+      const h = have[n.id];
+      if(!h || h.title !== n.title || h.body !== n.body || Math.abs(h.at - n.at) > 1000){
+        add.push({
+          id: n.id, title: n.title, body: n.body,
+          schedule: { at: new Date(n.at), allowWhileIdle: exact },
+          extra: { eventId: n.eventId }
+        });
+      }
+    });
+    if(cancel.length) await LN.cancel({ notifications: cancel });
+    if(add.length) await LN.schedule({ notifications: add });
+  }catch(e){
+  }finally{
+    notifyBusy = false;
+    if(notifyAgain){ notifyAgain = false; scheduleNotificationsSoon(); }
+  }
+}
+async function notifyRequestPermission(){
+  const LN = notifyPlugin();
+  if(!LN) return "web";
+  try{
+    let perm = await LN.checkPermissions();
+    if(perm && perm.display === "prompt") perm = await LN.requestPermissions();
+    return (perm && perm.display) || "denied";
+  }catch(e){ return "denied"; }
+}
+function renderNotifyHint(perm){
+  const el = document.getElementById("notifyHint"); if(!el) return;
+  if(!notifyPlugin()){
+    el.textContent = "終日予定の前日20:00に通知します。通知が出るのはアプリ版（APK）だけです。";
+  }else if(perm === "denied"){
+    el.textContent = "通知が許可されていません。スマホの設定 → アプリ → たかしのカレンダー → 通知 をオンにしてください。";
+  }else if(state.settings.notifyAllDay === false){
+    el.textContent = "通知はオフです。オンにすると、終日予定の前日20:00にお知らせします。";
+  }else{
+    el.textContent = "終日予定の前日20:00に、スマホの通知でお知らせします。";
   }
 }
 function renderExportInfo(){
@@ -2261,7 +2383,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v48";
+  $("appVer").textContent = n + " v49";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
@@ -2276,6 +2398,22 @@ onInput.addEventListener("change", ()=>{
 const wpSel = $("weatherPlaceSel");
 PLACES.forEach(pl=>{ const o = document.createElement("option"); o.value = pl.name; o.textContent = pl.name; wpSel.appendChild(o); });
 wpSel.addEventListener("change", ()=>{ state.settings.weatherPlace = wpSel.value; save(); weatherData = null; loadWeather(); toast("天気の地域を " + wpSel.value + " にしました 🌦"); });
+
+const notifyToggle = $("notifyToggle");
+notifyToggle.addEventListener("change", async ()=>{
+  state.settings.notifyAllDay = notifyToggle.checked;
+  save(); // 通知の予約・取り消しも追随する
+  if(notifyToggle.checked){
+    const perm = await notifyRequestPermission();
+    renderNotifyHint(perm);
+    if(perm === "granted"){ scheduleNotifications(); toast("終日予定を前日の夜20時に通知します 🔔"); }
+    else if(perm === "web") toast("通知はアプリ版で出ます 🔔");
+    else toast("通知が許可されていません。スマホの設定でオンにしてね");
+  }else{
+    renderNotifyHint();
+    toast("通知をオフにしました");
+  }
+});
 
 (async ()=>{
   await initData();
@@ -2300,6 +2438,12 @@ wpSel.addEventListener("change", ()=>{ state.settings.weatherPlace = wpSel.value
     }
   }
   loadWeather();
+  notifyToggle.checked = state.settings.notifyAllDay !== false;
+  renderNotifyHint();
+  if(notifyPlugin() && state.settings.notifyAllDay !== false){
+    // 初回は通知の許可を聞いてから予約する（許可済みならそのまま予約）
+    notifyRequestPermission().then(perm=>{ renderNotifyHint(perm); if(perm === "granted") scheduleNotifications(); });
+  }
   setTimeout(()=>{ gAutoSync(); }, 1200);
 })();
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
