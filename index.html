@@ -233,11 +233,13 @@ footer.note{text-align:center;color:var(--sub);font-size:10.5px;margin-top:18px;
 .evt.ph{background:transparent;cursor:default;border:none}
 .day.drop-hl{outline:3px solid var(--pink-deep);outline-offset:-2px}
 /* 日シートの予定行 */
-.ev-row{display:flex;align-items:center;gap:8px;background:var(--pink-bg);border-radius:10px;padding:7px 9px;margin-bottom:6px;cursor:pointer}
+.ev-row{background:var(--pink-bg);border-radius:10px;padding:7px 9px;margin-bottom:6px;cursor:pointer}
+.ev-head{display:flex;align-items:flex-start;gap:8px}
 .ev-map{flex:none;font-size:11.5px;font-weight:700;color:#3a7bd5;text-decoration:none;background:#e8f0fd;border-radius:99px;padding:5px 10px}
-.ev-row .tt{flex:1;font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-row .tt{flex:1;min-width:0;font-weight:700;font-size:13.5px;overflow-wrap:anywhere;line-height:1.4}
 .ev-row .pd{font-size:11px;color:var(--sub);font-weight:700;flex:none}
 .evt-ic-lg{display:inline-flex;width:22px;height:22px;flex:none}
+.evt-ic-lg:empty{display:none}
 .evt-ic-lg svg{width:100%;height:100%}
 .add-ev-btn{width:100%;border:2px dashed var(--line);background:#fff;color:var(--pink-deep);border-radius:14px;padding:10px;font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
 /* 選んだ日の予定（カレンダー下の全文表示） */
@@ -248,10 +250,7 @@ footer.note{text-align:center;color:var(--sub);font-size:10.5px;margin-top:18px;
 .dd-sub a{color:var(--sat);text-decoration:underline}
 .dd-sub-line:empty{display:none}
 .day-detail .dd-marks{font-size:12px;color:var(--sub);font-weight:700}
-.day-detail .ev-row{align-items:flex-start}
-.day-detail .dd-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.day-detail .dd-main .tt{font-weight:600;font-size:13px;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
-.day-detail .dd-sub{font-size:11.5px;color:var(--sub);font-weight:600;overflow-wrap:anywhere;line-height:1.4}
+.day-detail .dd-sub{display:block;margin-top:2px;font-size:11.5px;color:var(--sub);font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.5}
 .day-detail .dd-none{font-size:12.5px;color:var(--sub);font-weight:500;padding:1px 0 7px}
 /* ToDo */
 .todo-mk{position:absolute;top:1px;right:3px;font-size:9px;color:var(--lav);font-weight:700;z-index:1;pointer-events:none}
@@ -296,10 +295,8 @@ footer.note{text-align:center;color:var(--sub);font-size:10.5px;margin-top:18px;
 .wk-ev.timed .tm{color:var(--sub);font-size:9px;display:block}
 .day-big-date{font-size:16px;font-weight:700;padding:8px 10px 0}
 #dayCard .dd-sub-line,#listCard .dd-sub-line{padding:0 10px}
-#dayCard .ev-row,#listBody .ev-row{align-items:flex-start;margin:0 6px 6px}
-#dayCard .dd-main,#listBody .dd-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-#dayCard .dd-main .tt,#listBody .dd-main .tt{font-weight:600;font-size:13px;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
-#dayCard .dd-sub,#listBody .dd-sub{font-size:11.5px;color:var(--sub);font-weight:600;overflow-wrap:anywhere;line-height:1.4}
+#dayCard .ev-row,#listBody .ev-row{margin:0 6px 6px}
+#dayCard .dd-sub,#listBody .dd-sub{display:block;margin-top:2px;font-size:11.5px;color:var(--sub);font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.5}
 #dayCard .dd-none,#listBody .dd-none{font-size:12.5px;color:var(--sub);font-weight:500;padding:8px 10px}
 .list-day-head{font-weight:700;font-size:12.5px;padding:8px 10px 3px}
 #listSearch{margin:8px 6px 2px;width:calc(100% - 12px)}
@@ -493,7 +490,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v47</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v48</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -1130,11 +1127,11 @@ $("viewSwitch").addEventListener("click", e=>{
 function buildEventRow(e){
   const row = document.createElement("div"); row.className = "ev-row";
   const pd = e.start === e.end ? "" : fmtJP(parseKey(e.start)) + "〜" + fmtJP(parseKey(e.end));
-  row.innerHTML = '<span class="evt-ic-lg">' + iconHTML(e.icon) + '</span><span class="dd-main"><span class="tt"></span>'
+  row.innerHTML = '<div class="ev-head"><span class="evt-ic-lg">' + iconHTML(e.icon) + '</span><span class="tt"></span>'
+    + (pd ? '<span class="pd">' + pd + '</span>' : '') + '</div>'
     + '<span class="dd-sub">' + timeLabel(e) + '</span>'
     + (e.place ? '<span class="dd-sub">📍' + esc(e.place) + '</span>' : '')
-    + (e.memo ? '<span class="dd-sub">' + linkify(e.memo) + '</span>' : '')
-    + '</span>' + (pd ? '<span class="pd">' + pd + '</span>' : '');
+    + (e.memo ? '<span class="dd-sub">' + linkify(e.memo) + '</span>' : '');
   row.querySelector(".tt").textContent = e.title;
   if(e.place){
     const a = document.createElement("a");
@@ -1142,7 +1139,7 @@ function buildEventRow(e){
     a.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(e.place);
     a.target = "_blank"; a.rel = "noopener";
     a.addEventListener("click", ev=>ev.stopPropagation());
-    row.appendChild(a);
+    row.querySelector(".ev-head").appendChild(a);
   }
   row.addEventListener("click", ()=>openEventEditor({event:e}));
   return row;
@@ -2264,7 +2261,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v47";
+  $("appVer").textContent = n + " v48";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
