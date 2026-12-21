@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>たかしのカレンダー</title>
+<title>まるっとカレンダー</title>
 <meta name="theme-color" content="#ff8fab">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -427,7 +427,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div class="wrap">
   <header class="app">
     <button id="settingsBtn" aria-label="設定を開く"><svg viewBox="0 0 48 48"><g fill="#a87f96"><rect x="21.6" y="2.5" width="4.8" height="11" rx="2.2"/><rect x="21.6" y="2.5" width="4.8" height="11" rx="2.2" transform="rotate(45 24 24)"/><rect x="21.6" y="2.5" width="4.8" height="11" rx="2.2" transform="rotate(90 24 24)"/><rect x="21.6" y="2.5" width="4.8" height="11" rx="2.2" transform="rotate(135 24 24)"/><rect x="21.6" y="2.5" width="4.8" height="11" rx="2.2" transform="rotate(180 24 24)"/><rect x="21.6" y="2.5" width="4.8" height="11" rx="2.2" transform="rotate(225 24 24)"/><rect x="21.6" y="2.5" width="4.8" height="11" rx="2.2" transform="rotate(270 24 24)"/><rect x="21.6" y="2.5" width="4.8" height="11" rx="2.2" transform="rotate(315 24 24)"/><circle cx="24" cy="24" r="12.2"/><circle cx="24" cy="24" r="5.4" fill="#ffffff"/></g></svg></button>
-    <h1 id="appTitle">📅 たかしのカレンダー</h1>
+    <h1 id="appTitle">📅 まるっとカレンダー</h1>
     <p>アイコンで予定を、かんたん記録</p>
   </header>
 
@@ -490,7 +490,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v51</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v52</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -499,8 +499,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
   <!-- 設定 -->
   <div class="section">
     <h3>⚙ 設定・バックアップ</h3>
-    <div class="picker-lbl" style="margin-top:14px">👤 あなたの名前（タイトルの「○○のカレンダー」の○○）</div>
-    <input type="text" id="ownerNameInput" class="ev-text" style="margin-top:6px" maxlength="12" placeholder="たかし">
+    <div class="picker-lbl" style="margin-top:14px">👤 あなたの名前（入れるとタイトルが「○○のカレンダー」になります。空欄なら「まるっとカレンダー」）</div>
+    <input type="text" id="ownerNameInput" class="ev-text" style="margin-top:6px" maxlength="12" placeholder="まるっと（空欄でOK）">
     <div class="picker-lbl" style="margin-top:14px">🎨 カレンダーの色（アプリのアイコンの色も変わります）</div>
     <div class="color-picker" id="themePicker" style="margin-top:6px"></div>
     <p class="hint">ホーム画面のアイコンは、ホーム画面に追加し直すと新しい色になります。</p>
@@ -735,7 +735,7 @@ async function initData(){
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
 }
 function normalize(s){
-  s.settings = Object.assign({theme:"blue", weatherPlace:"広島市", view:"month", ownerName:"たかし", notifyAllDay:true}, s.settings||{});
+  s.settings = Object.assign({theme:"blue", weatherPlace:"広島市", view:"month", ownerName:"", notifyAllDay:true}, s.settings||{});
   s.events = s.events||[];
   s.todos = s.todos||[];
   s.templates = s.templates||[];
@@ -876,7 +876,7 @@ function renderNotifyHint(perm){
   if(!notifyPlugin()){
     el.textContent = "終日予定の前日20:00に通知します。通知が出るのはアプリ版（APK）だけです。";
   }else if(perm === "denied"){
-    el.textContent = "通知が許可されていません。スマホの設定 → アプリ → たかしのカレンダー → 通知 をオンにしてください。";
+    el.textContent = "通知が許可されていません。スマホの設定 → アプリ → まるっとカレンダー → 通知 をオンにしてください。";
   }else if(state.settings.notifyAllDay === false){
     el.textContent = "通知はオフです。オンにすると、終日予定の前日20:00にお知らせします。";
   }else{
@@ -2401,7 +2401,7 @@ function setAppIcon(t){
     const at=document.querySelector('link[rel="apple-touch-icon"]'); if(at) at.href=url;
     const fav=document.querySelector('link[rel="icon"]'); if(fav){ fav.href=url; fav.type="image/png"; }
     try{
-      const man={name:appName(),short_name:"カレンダー",start_url:"./index.html",display:"standalone",background_color:"#f2f5f8",theme_color:"#f6534d",description:"予定をアイコンで記録するカレンダー",icons:[{src:url,sizes:"512x512",type:"image/png",purpose:"any"}]};
+      const man={name:appName(),short_name:appName(),start_url:"./index.html",display:"standalone",background_color:"#f2f5f8",theme_color:"#f6534d",description:"予定をアイコンで記録するカレンダー",icons:[{src:url,sizes:"512x512",type:"image/png",purpose:"any"}]};
       const ml=document.querySelector('link[rel="manifest"]');
       if(ml) ml.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/json"}));
     }catch(e){}
@@ -2442,18 +2442,18 @@ function toast(msg){
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("on"),2300);
 }
 
-function appName(){ return (state.settings.ownerName || "たかし") + "のカレンダー"; }
+function appName(){ const o = (state.settings.ownerName || "").trim(); return (!o || o === "たかし") ? "まるっとカレンダー" : o + "のカレンダー"; }
 function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v51";
+  $("appVer").textContent = n + " v52";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
 onInput.addEventListener("change", ()=>{
   const v = onInput.value.trim();
-  state.settings.ownerName = v || "たかし";
+  state.settings.ownerName = v;
   onInput.value = state.settings.ownerName;
   save(); applyOwnerName();
   toast("タイトルを「" + appName() + "」にしました 👤");
@@ -2491,7 +2491,7 @@ notifyToggle.addEventListener("change", async ()=>{
 (async ()=>{
   await initData();
   wpSel.value = state.settings.weatherPlace || "広島市";
-  onInput.value = state.settings.ownerName || "たかし";
+  onInput.value = (state.settings.ownerName && state.settings.ownerName !== "たかし") ? state.settings.ownerName : "";
   $("storageInfo").textContent = idb ? "データの保存先：IndexedDB（この端末の中）" : "データの保存先：ブラウザの保存領域（この端末の中）";
   buildThemePicker();
   applyOwnerName();
