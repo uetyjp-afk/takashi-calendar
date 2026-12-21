@@ -501,7 +501,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v54</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v55</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -753,7 +753,8 @@ async function initData(){
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
 }
 function normalize(s){
-  s.settings = Object.assign({theme:"blue", weatherPlace:"広島市", view:"month", ownerName:"", notifyAllDay:true}, s.settings||{});
+  s.settings = Object.assign({theme:"blue", weatherPlace:"広島市", view:"month", ownerName:"", ownerNameExplicit:false, notifyAllDay:true}, s.settings||{});
+  s.settings.ownerNameExplicit = s.settings.ownerNameExplicit === true;
   s.events = s.events||[];
   s.todos = s.todos||[];
   s.templates = s.templates||[];
@@ -943,7 +944,7 @@ function renderGenList(){
         const s2 = JSON.parse(g.json);
         if(!s2 || !s2.events) throw new Error("bad");
         state = normalize(s2); save();
-        applyTheme(state.settings.theme || "blue");
+        syncOwnerNameInput(); applyOwnerName();
         renderAll(); buildTray(); renderTemplates(); renderStampOrder();
         toast("自動バックアップから戻しました 🛟");
       }catch(e){ toast("戻せませんでした"); }
@@ -2563,7 +2564,7 @@ $("importFile").addEventListener("change", e=>{
       if(!confirm("バックアップを読み込むと、今の予定" + evCountOf(state) + "件が、ファイルの予定" + s.events.length + "件に置き換わります。\n今の内容は自動バックアップに残します。よろしいですか？")){ e.target.value=""; return; }
       snapshotGen(JSON.stringify(state), evCountOf(state));
       state = normalize(s); save();
-      applyTheme(state.settings.theme||"blue");
+      syncOwnerNameInput(); applyOwnerName();
       renderAll(); toast("バックアップを読み込みました 📂");
     }catch(err){ toast("読み込めませんでした。バックアップファイルを選んでね"); }
     e.target.value="";
@@ -2577,22 +2578,53 @@ function toast(msg){
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("on"),2300);
 }
 
-function appName(){ const o = (state.settings.ownerName || "").trim(); return (!o || o === "たかし") ? "まるっとカレンダー" : o + "のカレンダー"; }
+/* 名前の表示ルール:
+   空欄 → まるっとカレンダー
+   旧版から引き継いだ既定値「たかし」（明示入力フラグなし）→ まるっとカレンダー
+   明示的に入力した名前（「たかし」含む）→ ○○のカレンダー */
+function appName(){
+  const o = (state.settings.ownerName || "").trim();
+  if(!o) return "まるっとカレンダー";
+  if(o === "たかし" && !state.settings.ownerNameExplicit) return "まるっとカレンダー";
+  return o + "のカレンダー";
+}
 function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v54";
+  $("appVer").textContent = n + " v55";
   applyTheme(state.settings.theme || "blue");
 }
+/* 保存済みの名前を名前欄へ表示する（旧既定値「たかし」は空欄表示） */
+function syncOwnerNameInput(){
+  const o = (state.settings.ownerName || "").trim();
+  onInput.value = (!o || (o === "たかし" && !state.settings.ownerNameExplicit)) ? "" : o;
+}
 const onInput = $("ownerNameInput");
+let ownerSaveTimer = null;
+function flushOwnerSave(){
+  if(ownerSaveTimer){ clearTimeout(ownerSaveTimer); ownerSaveTimer = null; save(); }
+}
+/* 入力のたびに表示だけ即時反映し、保存は少し待ってまとめる。
+   入力欄の値は書き換えないので、日本語IMEの変換中でも壊れない。 */
+onInput.addEventListener("input", ()=>{
+  const v = onInput.value.trim();
+  state.settings.ownerName = v;
+  state.settings.ownerNameExplicit = !!v;
+  applyOwnerName();
+  clearTimeout(ownerSaveTimer);
+  ownerSaveTimer = setTimeout(()=>{ ownerSaveTimer = null; save(); }, 300);
+});
 onInput.addEventListener("change", ()=>{
   const v = onInput.value.trim();
   state.settings.ownerName = v;
-  onInput.value = state.settings.ownerName;
+  state.settings.ownerNameExplicit = !!v;
+  onInput.value = v;
+  clearTimeout(ownerSaveTimer); ownerSaveTimer = null;
   save(); applyOwnerName();
   toast("タイトルを「" + appName() + "」にしました 👤");
 });
+window.addEventListener("pagehide", flushOwnerSave);
 
 const wpSel = $("weatherPlaceSel");
 { const o = document.createElement("option"); o.value = WEATHER_CURRENT; o.textContent = "📍 現在地（位置情報）"; wpSel.appendChild(o); }
@@ -2626,7 +2658,7 @@ notifyToggle.addEventListener("change", async ()=>{
 (async ()=>{
   await initData();
   wpSel.value = state.settings.weatherPlace || "広島市";
-  onInput.value = (state.settings.ownerName && state.settings.ownerName !== "たかし") ? state.settings.ownerName : "";
+  syncOwnerNameInput();
   $("storageInfo").textContent = idb ? "データの保存先：IndexedDB（この端末の中）" : "データの保存先：ブラウザの保存領域（この端末の中）";
   buildThemePicker();
   applyOwnerName();
