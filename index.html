@@ -490,7 +490,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v50</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v51</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -517,7 +517,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     <div class="picker-lbl" style="margin-top:14px">🌦 天気の地域</div>
     <select id="weatherPlaceSel" class="ev-text" style="margin-top:6px"></select>
     <p class="hint">「現在地」か、広島市の区ごと・県内・島根・全国の主要都市から選べます。選んだ地域の天気を日の詳細に出します（16日先まで）。位置情報は天気を取るためだけに使い、保存しません。取れないときは前に選んでいた地域の天気を出します。</p>
-    <p class="hint">ホーム画面のアイコンの日にちは、アプリ版では今日の日付に自動で変わります（Web版は31のままです）。</p>
+    <p class="hint">ホーム画面のアイコンの日にちと曜日は、アプリ版では今日の日付に自動で変わります（Web版は31のままです）。</p>
     <div class="picker-lbl" style="margin-top:14px">🔔 通知</div>
     <div class="ev-allday" style="justify-content:flex-start;gap:12px">
       <span>終日予定を前日の夜20時に通知</span>
@@ -2447,7 +2447,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v50";
+  $("appVer").textContent = n + " v51";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
