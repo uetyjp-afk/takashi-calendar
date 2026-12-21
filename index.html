@@ -490,7 +490,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v49</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">たかしのカレンダー v50</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -516,7 +516,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     <p class="hint" id="lastExportInfo"></p>
     <div class="picker-lbl" style="margin-top:14px">🌦 天気の地域</div>
     <select id="weatherPlaceSel" class="ev-text" style="margin-top:6px"></select>
-    <p class="hint">選んだ地域の天気を、日の詳細に出します（16日先まで）。</p>
+    <p class="hint">広島市の区ごと・県内・島根・全国の主要都市から選べます。選んだ地域の天気を日の詳細に出します（16日先まで）。</p>
     <div class="picker-lbl" style="margin-top:14px">🔔 通知</div>
     <div class="ev-allday" style="justify-content:flex-start;gap:12px">
       <span>終日予定を前日の夜20時に通知</span>
@@ -975,13 +975,43 @@ function holidayName(k){
 }
 
 /* 天気（Open-Meteo、無料・キー不要。地域は設定で選ぶ） */
-const PLACES = [
-  {name:"札幌市", lat:43.0621, lon:141.3544}, {name:"仙台市", lat:38.2682, lon:140.8694},
-  {name:"東京都", lat:35.6895, lon:139.6917}, {name:"名古屋市", lat:35.1815, lon:136.9066},
-  {name:"大阪市", lat:34.6937, lon:135.5023}, {name:"広島市", lat:34.3853, lon:132.4553},
-  {name:"松山市", lat:33.8392, lon:132.7657}, {name:"福岡市", lat:33.5904, lon:130.4017},
-  {name:"那覇市", lat:26.2124, lon:127.6809}
+const PLACE_GROUPS = [
+  {label:"広島市（区ごと）", places:[
+    {name:"広島市", lat:34.3853, lon:132.4553},
+    {name:"広島市中区", lat:34.3916, lon:132.4513}, {name:"広島市東区", lat:34.4110, lon:132.4750},
+    {name:"広島市南区", lat:34.3760, lon:132.4720}, {name:"広島市西区", lat:34.3810, lon:132.4220},
+    {name:"広島市安佐南区", lat:34.4440, lon:132.4270}, {name:"広島市安佐北区", lat:34.5200, lon:132.5100},
+    {name:"広島市安芸区", lat:34.3700, lon:132.5500}, {name:"広島市佐伯区", lat:34.3700, lon:132.3600}
+  ]},
+  {label:"広島県", places:[
+    {name:"呉市", lat:34.2490, lon:132.5650}, {name:"福山市", lat:34.4850, lon:133.3620},
+    {name:"尾道市", lat:34.4090, lon:133.2050}, {name:"東広島市", lat:34.4270, lon:132.7430},
+    {name:"廿日市市", lat:34.3480, lon:132.3310}, {name:"三次市", lat:34.8050, lon:132.8550},
+    {name:"庄原市", lat:34.8550, lon:133.0180}, {name:"三原市", lat:34.3970, lon:133.0850},
+    {name:"竹原市", lat:34.3410, lon:132.9070}, {name:"大竹市", lat:34.2380, lon:132.2210},
+    {name:"安芸高田市", lat:34.6680, lon:132.7090}, {name:"江田島市", lat:34.2450, lon:132.4770}
+  ]},
+  {label:"島根県（出張先）", places:[
+    {name:"浜田市", lat:34.8990, lon:132.0800}, {name:"出雲市", lat:35.3670, lon:132.7550},
+    {name:"松江市", lat:35.4720, lon:133.0510}, {name:"益田市", lat:34.6770, lon:131.8430},
+    {name:"大田市", lat:35.1950, lon:132.4370}, {name:"雲南市", lat:35.3080, lon:132.9000},
+    {name:"安来市", lat:35.4280, lon:133.2500}
+  ]},
+  {label:"全国の主要都市", places:[
+    {name:"札幌市", lat:43.0621, lon:141.3544}, {name:"仙台市", lat:38.2682, lon:140.8694},
+    {name:"新潟市", lat:37.9160, lon:139.0360}, {name:"金沢市", lat:36.5610, lon:136.6560},
+    {name:"さいたま市", lat:35.8610, lon:139.6450}, {name:"千葉市", lat:35.6070, lon:140.1060},
+    {name:"東京都", lat:35.6895, lon:139.6917}, {name:"横浜市", lat:35.4440, lon:139.6380},
+    {name:"名古屋市", lat:35.1815, lon:136.9066}, {name:"京都市", lat:35.0110, lon:135.7680},
+    {name:"大阪市", lat:34.6937, lon:135.5023}, {name:"神戸市", lat:34.6900, lon:135.1950},
+    {name:"岡山市", lat:34.6550, lon:133.9190}, {name:"高松市", lat:34.3400, lon:134.0430},
+    {name:"松山市", lat:33.8392, lon:132.7657}, {name:"北九州市", lat:33.8830, lon:130.8750},
+    {name:"福岡市", lat:33.5904, lon:130.4017}, {name:"熊本市", lat:32.8030, lon:130.7080},
+    {name:"鹿児島市", lat:31.5600, lon:130.5580}, {name:"那覇市", lat:26.2124, lon:127.6809}
+  ]}
 ];
+const PLACES = PLACE_GROUPS.flatMap(g=>g.places);
+function weatherPlaceName(){ return (state.settings && state.settings.weatherPlace) || "広島市"; }
 let weatherData = null;
 function weatherInfo(code){
   if(code === 0) return ["☀️","晴れ"];
@@ -996,7 +1026,7 @@ function weatherInfo(code){
   return ["🌤️","晴れ時々曇り"];
 }
 async function loadWeather(){
-  const place = PLACES.find(x=>x.name === (state.settings.weatherPlace || "広島市")) || PLACES[5];
+  const place = PLACES.find(x=>x.name === weatherPlaceName()) || PLACES.find(x=>x.name === "広島市");
   try{
     const c = JSON.parse(localStorage.getItem("takashi-calendar-weather") || "null");
     if(c && c.place === place.name && c.date === todayKey && c.data){ weatherData = c.data; renderDayDetail(); if(curView() === "day") renderDayView(); if(curView() === "month") renderCalendar(); return; }
@@ -1137,7 +1167,7 @@ function renderDayDetail(){
   const w = weatherData && weatherData[k];
   let sub = "";
   if(hol) sub += "🎌 " + hol;
-  if(w){ const wi = weatherInfo(w.code); sub += (sub ? "　" : "") + wi[0] + " " + wi[1] + "　最高" + w.tmax + "℃ / 最低" + w.tmin + "℃" + (w.pop != null ? "　☂️ " + w.pop + "%" : ""); }
+  if(w){ const wi = weatherInfo(w.code); sub += (sub ? "　" : "") + weatherPlaceName() + " " + wi[0] + " " + wi[1] + "　最高" + w.tmax + "℃ / 最低" + w.tmin + "℃" + (w.pop != null ? "　☂️ " + w.pop + "%" : ""); }
   $("ddSub").textContent = sub;
   const tbox = $("ddTodos"); tbox.innerHTML = "";
   (state.todos||[]).filter(t=>t.due===k).forEach(t=>{
@@ -1314,7 +1344,7 @@ function renderDayView(){
   const w = weatherData && weatherData[selKey];
   let sub = "";
   if(hol) sub += "🎌 " + hol;
-  if(w){ const wi = weatherInfo(w.code); sub += (sub ? "　" : "") + wi[0] + " " + wi[1] + "　最高" + w.tmax + "℃ / 最低" + w.tmin + "℃" + (w.pop != null ? "　☂️ " + w.pop + "%" : ""); }
+  if(w){ const wi = weatherInfo(w.code); sub += (sub ? "　" : "") + weatherPlaceName() + " " + wi[0] + " " + wi[1] + "　最高" + w.tmax + "℃ / 最低" + w.tmin + "℃" + (w.pop != null ? "　☂️ " + w.pop + "%" : ""); }
   $("dayBigSub").textContent = sub;
   const box = $("dayBigEvents"); box.innerHTML = "";
   const evs = eventsOn(selKey);
@@ -2383,7 +2413,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v49";
+  $("appVer").textContent = n + " v50";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
@@ -2396,7 +2426,9 @@ onInput.addEventListener("change", ()=>{
 });
 
 const wpSel = $("weatherPlaceSel");
-PLACES.forEach(pl=>{ const o = document.createElement("option"); o.value = pl.name; o.textContent = pl.name; wpSel.appendChild(o); });
+PLACE_GROUPS.forEach(g=>{ const og = document.createElement("optgroup"); og.label = g.label;
+  g.places.forEach(pl=>{ const o = document.createElement("option"); o.value = pl.name; o.textContent = pl.name; og.appendChild(o); });
+  wpSel.appendChild(og); });
 wpSel.addEventListener("change", ()=>{ state.settings.weatherPlace = wpSel.value; save(); weatherData = null; loadWeather(); toast("天気の地域を " + wpSel.value + " にしました 🌦"); });
 
 const notifyToggle = $("notifyToggle");
