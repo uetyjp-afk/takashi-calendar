@@ -501,7 +501,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v53</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v54</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -688,6 +688,11 @@ async function loadGens(){
   try{ const a = JSON.parse(raw || "[]"); if(Array.isArray(a)) gens = a.filter(g=>g && g.json).slice(0, GEN_MAX); }catch(e){}
 }
 function pickState(fromIdb, fromLs){
+  // 意図的に全予定を削除した側（eventsClearedAt付き・0件）が相手より新しい保存なら、
+  // 件数の多い古い方で上書きしない（削除した予定が復活するのを防ぐ）。
+  const clearedNewer = (a, b)=> !!(a && a.eventsClearedAt && evCountOf(a) === 0 && (a.savedAt || 0) > (b.savedAt || 0));
+  if(clearedNewer(fromIdb, fromLs)) return fromIdb;
+  if(clearedNewer(fromLs, fromIdb)) return fromLs;
   // 通常の保存は両方へ書くので、件数が大きく食い違うのは読み込み失敗などの異常。
   // その場合は保存時刻ではなく、予定が多い方を正とする（空データで消さない）。
   const ci = evCountOf(fromIdb), cl = evCountOf(fromLs);
@@ -728,8 +733,10 @@ async function initData(){
     const old = lsLoad();
     if(old) state = old;
   }
-  // 本体が空なのに世代バックアップに予定が残っていたら、そちらから戻す
-  if(evCountOf(state) === 0){
+  // 本体が空なのに世代バックアップに予定が残っていたら、そちらから戻す。
+  // ただし意図的に全予定を削除した場合（eventsClearedAt）は戻さない。
+  // 本体データ自体が消えた場合はフラグも無いので、従来どおり復元される。
+  if(evCountOf(state) === 0 && !state.eventsClearedAt){
     const g = gens.find(x=>x.count > 0);
     if(g){
       try{
@@ -758,11 +765,18 @@ function normalize(s){
   s.gSyncAt = s.gSyncAt||0;
   s.gSyncCount = s.gSyncCount||0;
   s.lastExportAt = s.lastExportAt||0;
+  s.eventsClearedAt = (typeof s.eventsClearedAt === "number" && s.eventsClearedAt > 0) ? s.eventsClearedAt : 0;
   return s;
+}
+/* 意図的に最後の予定を削除したときだけ立てる印。
+   これが無い空データは「消えた」扱いで、自動バックアップ等から復元される。 */
+function markEventsClearedIfEmpty(){
+  if(evCountOf(state) === 0) state.eventsClearedAt = Date.now();
 }
 function save(){
   if(!dataReady) return; // 読み込み完了前に空データで上書きしない
   const newCount = evCountOf(state);
+  if(newCount > 0) state.eventsClearedAt = 0; // 予定がある保存では削除の印を解除する
   // 予定が急に半分以下へ減る保存の前に、直前の内容を世代バックアップへ退避する
   if(lastSavedJson && lastSavedCount >= 5 && newCount <= lastSavedCount * 0.5){
     snapshotGen(lastSavedJson, lastSavedCount);
@@ -1776,6 +1790,7 @@ $("evDeleteBtn").addEventListener("click", ()=>{
   const delEv = state.events.find(x=>x.id===evEditId);
   if(delEv && delEv.gid) state.gTrash.push(delEv.gid);
   state.events = state.events.filter(x=>x.id!==evEditId);
+  markEventsClearedIfEmpty();
   save(); renderAll(); closeEventEditor();
   toast("予定を削除しました");
 });
@@ -2136,6 +2151,7 @@ $("evMenuDel").addEventListener("click", ()=>{
   if(!confirm("「" + e.title + "」を削除しますか？")) return;
   if(e.gid) state.gTrash.push(e.gid);
   state.events = state.events.filter(x=>x.id!==e.id);
+  markEventsClearedIfEmpty();
   save(); renderAll(); toast("予定を削除しました 🗑");
 });
 document.addEventListener("pointerdown", e=>{ const m = $("evMenu"); if(m.classList.contains("on") && !m.contains(e.target)) closeEvMenu(); });
@@ -2242,6 +2258,7 @@ function attachChipDrag(chip, e, dayKey){
       if(dropTrash){
         if(e.gid) state.gTrash.push(e.gid);
         state.events = state.events.filter(x=>x.id!==e.id);
+        markEventsClearedIfEmpty();
         save(); renderAll(); toast("予定を削除しました 🗑");
       }else if(dropKey && dropKey !== dayKey){
         const delta = diffDays(parseKey(dayKey), parseKey(dropKey));
@@ -2364,7 +2381,8 @@ async function gSyncRun(quiet){
     // 削除予約は実行せず破棄し、Googleからの取り込み（復旧）だけを行う。
     const prevSyncCount = state.gSyncCount || 0;
     const curCount = evCountOf(state);
-    const recoveryMode = curCount === 0 || (prevSyncCount >= 10 && curCount <= prevSyncCount * 0.3);
+    // 意図的に全予定を削除した場合は復旧モードにしない（削除予約を破棄せず、Google側も消す）
+    const recoveryMode = !state.eventsClearedAt && (curCount === 0 || (prevSyncCount >= 10 && curCount <= prevSyncCount * 0.3));
     if(recoveryMode && trash.length){
       trash = [];
       state.gTrash = [];
@@ -2564,7 +2582,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v53";
+  $("appVer").textContent = n + " v54";
   applyTheme(state.settings.theme || "blue");
 }
 const onInput = $("ownerNameInput");
@@ -2616,10 +2634,10 @@ notifyToggle.addEventListener("change", async ()=>{
   renderGenList();
   renderAll();
   if(restoredFromGen) setTimeout(()=>toast("予定が消えていたので、自動バックアップから戻しました 🛟"), 600);
-  else if(evCountOf(state) === 0 && gens.length === 0){
+  else if(evCountOf(state) === 0 && gens.length === 0 && !state.eventsClearedAt){
     // サイトデータ削除後はこの状態になる。復旧方法を一度だけ案内する
     setTimeout(()=>toast("予定が空です。消えた場合は、設定の「📂 バックアップ読込」か「🔄 Googleと同期する」で戻せます"), 900);
-  }else if(gens[0] && gens[0].count >= 10 && evCountOf(state) <= gens[0].count * 0.3){
+  }else if(!state.eventsClearedAt && gens[0] && gens[0].count >= 10 && evCountOf(state) <= gens[0].count * 0.3){
     setTimeout(()=>toast("予定が大きく減っています。設定の自動バックアップから戻せます 🛟"), 900);
   }else{
     const at = state.lastExportAt || 0;
