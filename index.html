@@ -516,7 +516,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     <p class="hint" id="lastExportInfo"></p>
     <div class="picker-lbl" style="margin-top:14px">🌦 天気の地域</div>
     <select id="weatherPlaceSel" class="ev-text" style="margin-top:6px"></select>
-    <p class="hint">広島市の区ごと・県内・島根・全国の主要都市から選べます。選んだ地域の天気を日の詳細に出します（16日先まで）。</p>
+    <p class="hint">「現在地」か、広島市の区ごと・県内・島根・全国の主要都市から選べます。選んだ地域の天気を日の詳細に出します（16日先まで）。位置情報は天気を取るためだけに使い、保存しません。取れないときは前に選んでいた地域の天気を出します。</p>
     <div class="picker-lbl" style="margin-top:14px">🔔 通知</div>
     <div class="ev-allday" style="justify-content:flex-start;gap:12px">
       <span>終日予定を前日の夜20時に通知</span>
@@ -1011,7 +1011,26 @@ const PLACE_GROUPS = [
   ]}
 ];
 const PLACES = PLACE_GROUPS.flatMap(g=>g.places);
-function weatherPlaceName(){ return (state.settings && state.settings.weatherPlace) || "広島市"; }
+const WEATHER_CURRENT = "__current__";
+let weatherDisplayName = "";
+function weatherPlaceName(){
+  const v = (state.settings && state.settings.weatherPlace) || "広島市";
+  return v === WEATHER_CURRENT ? "現在地" : v;
+}
+function weatherShownName(){ return weatherDisplayName || weatherPlaceName(); }
+async function currentCoords(){
+  const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+  if(P){
+    const perm = await P.requestPermissions();
+    if(perm && perm.location !== "granted" && perm.coarseLocation !== "granted") throw new Error("denied");
+    const pos = await P.getCurrentPosition({timeout:10000, maximumAge:600000});
+    return {lat: pos.coords.latitude, lon: pos.coords.longitude};
+  }
+  if(!navigator.geolocation) throw new Error("unsupported");
+  return new Promise((res, rej)=> navigator.geolocation.getCurrentPosition(
+    pos=>res({lat: pos.coords.latitude, lon: pos.coords.longitude}), rej,
+    {timeout:10000, maximumAge:600000}));
+}
 let weatherData = null;
 function weatherInfo(code){
   if(code === 0) return ["☀️","晴れ"];
@@ -1026,11 +1045,25 @@ function weatherInfo(code){
   return ["🌤️","晴れ時々曇り"];
 }
 async function loadWeather(){
-  const place = PLACES.find(x=>x.name === weatherPlaceName()) || PLACES.find(x=>x.name === "広島市");
-  try{
-    const c = JSON.parse(localStorage.getItem("takashi-calendar-weather") || "null");
-    if(c && c.place === place.name && c.date === todayKey && c.data){ weatherData = c.data; renderDayDetail(); if(curView() === "day") renderDayView(); if(curView() === "month") renderCalendar(); return; }
-  }catch(e){}
+  let place = PLACES.find(x=>x.name === weatherPlaceName()) || PLACES.find(x=>x.name === "広島市");
+  const isCurrent = state.settings && state.settings.weatherPlace === WEATHER_CURRENT;
+  if(isCurrent){
+    try{
+      const c = await currentCoords();
+      place = {name:"現在地", lat:c.lat, lon:c.lon};
+    }catch(e){
+      const fb = (state.settings && state.settings.weatherFallbackPlace) || "広島市";
+      place = PLACES.find(x=>x.name === fb) || PLACES.find(x=>x.name === "広島市");
+      toast("現在地が取れなかったので、" + place.name + "の天気を出します 🌦");
+    }
+  }
+  weatherDisplayName = place.name;
+  if(place.name !== "現在地"){
+    try{
+      const c = JSON.parse(localStorage.getItem("takashi-calendar-weather") || "null");
+      if(c && c.place === place.name && c.date === todayKey && c.data){ weatherData = c.data; renderDayDetail(); if(curView() === "day") renderDayView(); if(curView() === "month") renderCalendar(); return; }
+    }catch(e){}
+  }
   try{
     const url = "https://api.open-meteo.com/v1/forecast?latitude=" + place.lat + "&longitude=" + place.lon
       + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=16";
@@ -1042,7 +1075,7 @@ async function loadWeather(){
     });
     if(Object.keys(data).length){
       weatherData = data;
-      try{ localStorage.setItem("takashi-calendar-weather", JSON.stringify({place: place.name, date: todayKey, data})); }catch(e){}
+      if(place.name !== "現在地"){ try{ localStorage.setItem("takashi-calendar-weather", JSON.stringify({place: place.name, date: todayKey, data})); }catch(e){} }
       renderDayDetail(); if(curView() === "day") renderDayView(); if(curView() === "month") renderCalendar();
     }
   }catch(e){ /* オフライン等のときは天気を出さない */ }
@@ -1167,7 +1200,7 @@ function renderDayDetail(){
   const w = weatherData && weatherData[k];
   let sub = "";
   if(hol) sub += "🎌 " + hol;
-  if(w){ const wi = weatherInfo(w.code); sub += (sub ? "　" : "") + weatherPlaceName() + " " + wi[0] + " " + wi[1] + "　最高" + w.tmax + "℃ / 最低" + w.tmin + "℃" + (w.pop != null ? "　☂️ " + w.pop + "%" : ""); }
+  if(w){ const wi = weatherInfo(w.code); sub += (sub ? "　" : "") + weatherShownName() + " " + wi[0] + " " + wi[1] + "　最高" + w.tmax + "℃ / 最低" + w.tmin + "℃" + (w.pop != null ? "　☂️ " + w.pop + "%" : ""); }
   $("ddSub").textContent = sub;
   const tbox = $("ddTodos"); tbox.innerHTML = "";
   (state.todos||[]).filter(t=>t.due===k).forEach(t=>{
@@ -1344,7 +1377,7 @@ function renderDayView(){
   const w = weatherData && weatherData[selKey];
   let sub = "";
   if(hol) sub += "🎌 " + hol;
-  if(w){ const wi = weatherInfo(w.code); sub += (sub ? "　" : "") + weatherPlaceName() + " " + wi[0] + " " + wi[1] + "　最高" + w.tmax + "℃ / 最低" + w.tmin + "℃" + (w.pop != null ? "　☂️ " + w.pop + "%" : ""); }
+  if(w){ const wi = weatherInfo(w.code); sub += (sub ? "　" : "") + weatherShownName() + " " + wi[0] + " " + wi[1] + "　最高" + w.tmax + "℃ / 最低" + w.tmin + "℃" + (w.pop != null ? "　☂️ " + w.pop + "%" : ""); }
   $("dayBigSub").textContent = sub;
   const box = $("dayBigEvents"); box.innerHTML = "";
   const evs = eventsOn(selKey);
@@ -2426,10 +2459,17 @@ onInput.addEventListener("change", ()=>{
 });
 
 const wpSel = $("weatherPlaceSel");
+{ const o = document.createElement("option"); o.value = WEATHER_CURRENT; o.textContent = "📍 現在地（位置情報）"; wpSel.appendChild(o); }
 PLACE_GROUPS.forEach(g=>{ const og = document.createElement("optgroup"); og.label = g.label;
   g.places.forEach(pl=>{ const o = document.createElement("option"); o.value = pl.name; o.textContent = pl.name; og.appendChild(o); });
   wpSel.appendChild(og); });
-wpSel.addEventListener("change", ()=>{ state.settings.weatherPlace = wpSel.value; save(); weatherData = null; loadWeather(); toast("天気の地域を " + wpSel.value + " にしました 🌦"); });
+wpSel.addEventListener("change", ()=>{
+  if(wpSel.value === WEATHER_CURRENT && state.settings.weatherPlace !== WEATHER_CURRENT)
+    state.settings.weatherFallbackPlace = state.settings.weatherPlace || "広島市";
+  state.settings.weatherPlace = wpSel.value; save(); weatherData = null; weatherDisplayName = "";
+  loadWeather();
+  toast(wpSel.value === WEATHER_CURRENT ? "天気を現在地にしました 📍" : "天気の地域を " + wpSel.value + " にしました 🌦");
+});
 
 const notifyToggle = $("notifyToggle");
 notifyToggle.addEventListener("change", async ()=>{
