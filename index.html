@@ -233,6 +233,7 @@ footer.note{text-align:center;color:var(--sub);font-size:10.5px;margin-top:18px;
 /* 日付マスの中の大きな予定アイコン（開始日のみ、最大2個＋溢れ表示） */
 .day-icons{display:flex;align-items:center;gap:2px;margin-top:auto;padding-top:2px;min-height:20px;pointer-events:none;position:relative;z-index:1}
 .day-ic{display:inline-flex;width:20px;height:20px;flex:none}
+.day-icons.single .day-ic{width:24px;height:24px}
 .day-ic svg{width:100%;height:100%}
 .day-ic-more{font-size:9px;color:var(--sub);font-weight:700;line-height:1}
 .evt.ph{background:transparent;cursor:default;border:none}
@@ -1204,7 +1205,7 @@ function renderCalendar(){
     dayEvs.forEach(e=>{ if(e.start===k && e.icon && iconHTML(e.icon) && dayIconIds.indexOf(e.icon)<0) dayIconIds.push(e.icon); });
     let iconsHtml = "";
     if(dayIconIds.length){
-      iconsHtml = '<div class="day-icons">'
+      iconsHtml = '<div class="day-icons'+(dayIconIds.length===1?' single':'')+'">'
         + dayIconIds.slice(0,2).map(id=>'<span class="day-ic">'+iconHTML(id)+'</span>').join("")
         + (dayIconIds.length>2 ? '<span class="day-ic-more">+'+(dayIconIds.length-2)+'</span>' : '')
         + '</div>';
