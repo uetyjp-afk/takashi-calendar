@@ -230,6 +230,11 @@ footer.note{text-align:center;color:var(--sub);font-size:10.5px;margin-top:18px;
 .evt.end-r{border-right:1.5px solid #fff}
 .day:nth-child(7n+1) .evt{margin-left:-2px}
 .evt-more{font-size:8.5px;color:var(--sub);font-weight:600;padding-left:3px;line-height:1.3}
+/* 日付マスの中の大きな予定アイコン（開始日のみ、最大2個＋溢れ表示） */
+.day-icons{display:flex;align-items:center;gap:2px;margin-top:auto;padding-top:2px;min-height:20px;pointer-events:none;position:relative;z-index:1}
+.day-ic{display:inline-flex;width:20px;height:20px;flex:none}
+.day-ic svg{width:100%;height:100%}
+.day-ic-more{font-size:9px;color:var(--sub);font-weight:700;line-height:1}
 .evt.ph{background:transparent;cursor:default;border:none}
 .day.drop-hl{outline:3px solid var(--pink-deep);outline-offset:-2px}
 /* 日シートの予定行 */
@@ -501,7 +506,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v55</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v56</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -1194,13 +1199,24 @@ function renderCalendar(){
     }
     const hidden = dayEvs.filter(e=>laneOf.get(e)>=4).length;
     if(hidden) evHtml += '<div class="evt-more">+'+hidden+'件</div>';
+    /* マスの中の大きなアイコン：その日に始まる予定のアイコンを重複なしで最大2個 */
+    const dayIconIds = [];
+    dayEvs.forEach(e=>{ if(e.start===k && e.icon && iconHTML(e.icon) && dayIconIds.indexOf(e.icon)<0) dayIconIds.push(e.icon); });
+    let iconsHtml = "";
+    if(dayIconIds.length){
+      iconsHtml = '<div class="day-icons">'
+        + dayIconIds.slice(0,2).map(id=>'<span class="day-ic">'+iconHTML(id)+'</span>').join("")
+        + (dayIconIds.length>2 ? '<span class="day-ic-more">+'+(dayIconIds.length-2)+'</span>' : '')
+        + '</div>';
+    }
     cell.dataset.key = k;
     const wxd = weatherData && weatherData[k];
     const hasTodo = (state.todos||[]).some(t=>t.due===k && !t.done);
     cell.innerHTML = (wxd ? '<span class="wx-bg">'+weatherInfo(wxd.code)[0]+'</span>' : '')
       + (hasTodo ? '<span class="todo-mk">✓</span>' : '')
       + '<div class="dnum">'+d.getDate()+'</div>'
-      + (evHtml ? '<div class="evts">'+evHtml+'</div>' : '');
+      + (evHtml ? '<div class="evts">'+evHtml+'</div>' : '')
+      + iconsHtml;
     cell.querySelectorAll(".evt").forEach((chip, idx)=>{ const e2 = chipEvs[idx]; if(e2){ chip.dataset.eid = e2.id; attachChipDrag(chip, e2, k); } });
     cell.addEventListener("click", ()=>{
       if(Date.now()-suppressCellClick<400) return;
@@ -2592,7 +2608,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v55";
+  $("appVer").textContent = n + " v56";
   applyTheme(state.settings.theme || "blue");
 }
 /* 保存済みの名前を名前欄へ表示する（旧既定値「たかし」は空欄表示） */
