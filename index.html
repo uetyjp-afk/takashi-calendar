@@ -4,23 +4,49 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>まるっとカレンダー</title>
-<meta name="theme-color" content="#ff8fab">
+<meta name="theme-color" content="#5b9bd5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
+<script>
+/* 描画前に保存済みテーマを当てる（初期CSSの色が一瞬見えるチラつき防止）。
+   保存が無い・読めないときは初期値あおぞら（blue）のまま。 */
+(function(){
+  var T={
+    pink:{main:"#ff7aa8",deep:"#f4528b",soft:"#ffe3ee",bg:"#fff6f9",line:"#f6dbe6",hero2:"#ffb3c9",grad:["#ffeef5","#fff9f4","#f3fbf8"],meta:"#ff8fab"},
+    mint:{main:"#2fbfa5",deep:"#159a80",soft:"#dcf7f1",bg:"#f2fbf8",line:"#cdeee5",hero2:"#8fe3cf",grad:["#e6f8f2","#fbfdf9","#fdf3f8"],meta:"#2fbfa5"},
+    blue:{main:"#5b9bd5",deep:"#3a7bd5",soft:"#e0eefb",bg:"#f4f9ff",line:"#d3e4f5",hero2:"#a9cdf2",grad:["#e8f2fd","#fafdff","#f3fbf8"],meta:"#5b9bd5"},
+    lav:{main:"#9b8cf2",deep:"#7a68e0",soft:"#e9e5fd",bg:"#f8f6ff",line:"#ddd6fa",hero2:"#c3b8f7",grad:["#f0edfe","#fcfaff","#f3fbf8"],meta:"#9b8cf2"},
+    orange:{main:"#ff9f43",deep:"#f08c00",soft:"#ffedd6",bg:"#fffaf2",line:"#f7e3c3",hero2:"#ffc98a",grad:["#fff3e0","#fffdf8","#f3fbf8"],meta:"#ff9f43"}
+  };
+  try{
+    var raw=localStorage.getItem("takashi-calendar-v1");
+    var key=raw?((JSON.parse(raw)||{}).settings||{}).theme:null;
+    var t=T[key]||T.blue, r=document.documentElement.style;
+    var n=parseInt(t.deep.slice(1),16);
+    r.setProperty("--pink",t.main); r.setProperty("--pink-deep",t.deep);
+    r.setProperty("--pink-soft",t.soft); r.setProperty("--pink-bg",t.bg);
+    r.setProperty("--line",t.line); r.setProperty("--hero2",t.hero2);
+    r.setProperty("--shadow","0 2px 10px rgba("+(n>>16&255)+","+(n>>8&255)+","+(n&255)+",.10)");
+    r.setProperty("--bg-grad","linear-gradient(180deg,"+t.grad[0]+" 0%,"+t.grad[1]+" 55%,"+t.grad[2]+" 100%)");
+    var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",t.meta);
+  }catch(e){}
+})();
+</script>
 <style>
 :root{
-  --pink:#ff7aa8; --pink-deep:#f4528b; --pink-soft:#ffe3ee; --pink-bg:#fff6f9;
+  --pink:#5b9bd5; --pink-deep:#3a7bd5; --pink-soft:#e0eefb; --pink-bg:#f4f9ff;
   --mint:#2fbfa5; --mint-soft:#dcf7f1; --lav:#9b8cf2; --ink:#4a3540; --sub:#9a7f8c;
-  --sun:#f4526b; --sat:#4a7dd4; --line:#f6dbe6; --warn:#f08c00; --danger:#e5395f;
-  --card:#ffffff; --shadow:0 2px 10px rgba(244,82,139,.10); --hero2:#ffb3c9;
+  --sun:#f4526b; --sat:#4a7dd4; --line:#d3e4f5; --warn:#f08c00; --danger:#e5395f;
+  --card:#ffffff; --shadow:0 2px 10px rgba(58,123,213,.10); --hero2:#a9cdf2;
+  --bg-grad:linear-gradient(180deg,#e8f2fd 0%,#fafdff 55%,#f3fbf8 100%);
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;
   color:var(--ink);
-  background:linear-gradient(180deg,#ffeef5 0%,#fff9f4 55%,#f3fbf8 100%);
+  background:var(--bg-grad);
   min-height:100vh;
 }
 .wrap{max-width:540px;margin:0 auto;padding:calc(4px + env(safe-area-inset-top)) 4px 152px}
@@ -507,7 +533,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v56</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v57</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -2512,11 +2538,12 @@ function buildThemePicker(){
   });
 }
 function applyTheme(key){
-  const t=THEMES[key]||THEMES.pink; const r=document.documentElement.style;
+  const t=THEMES[key]||THEMES.blue; const r=document.documentElement.style;
   r.setProperty("--pink",t.main); r.setProperty("--pink-deep",t.deep);
   r.setProperty("--pink-soft",t.soft); r.setProperty("--pink-bg",t.bg);
   r.setProperty("--line",t.line); r.setProperty("--hero2",t.hero2);
   r.setProperty("--shadow","0 2px 10px "+hexA(t.deep,.10));
+  r.setProperty("--bg-grad","linear-gradient(180deg,"+t.grad[0]+" 0%,"+t.grad[1]+" 55%,"+t.grad[2]+" 100%)");
   document.body.style.background="linear-gradient(180deg,"+t.grad[0]+" 0%,"+t.grad[1]+" 55%,"+t.grad[2]+" 100%)";
   const meta=document.querySelector('meta[name="theme-color"]'); if(meta) meta.setAttribute("content",t.meta);
   document.querySelectorAll("#themePicker button").forEach(b=>b.classList.toggle("sel",b.dataset.theme===key));
@@ -2609,7 +2636,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v56";
+  $("appVer").textContent = n + " v57";
   applyTheme(state.settings.theme || "blue");
 }
 /* 保存済みの名前を名前欄へ表示する（旧既定値「たかし」は空欄表示） */
