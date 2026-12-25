@@ -533,7 +533,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v58</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v59</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -573,7 +573,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
       <button id="gSyncBtn">🔄 Googleと同期する</button>
       <button id="gDiscBtn" style="display:none">連携を解除</button>
     </div>
-    <p class="hint">一度「同期する」を押して連携すると、次からはアプリを開いたときに自動で同期を試みます（許可を更新できないときは、もう一度ボタンを押してください）。同期の範囲は、メインのカレンダーの予定（過去3か月〜1年先）です。予定を両方で直したときは、最後に直した方の内容が優先されます。Googleの繰り返し予定は取り込みのみです。</p>
+    <p class="hint">一度「同期する」を押して連携すると、次からはアプリを開いたときと、アプリに戻ってきたときに自動で同期を試みます（許可を更新できないときは、もう一度ボタンを押してください）。同期の範囲は、メインのカレンダーの予定（過去3か月〜1年先）です。予定を両方で直したときは、最後に直した方の内容が優先されます。Googleの繰り返し予定は取り込みのみです。</p>
     <div class="picker-lbl" style="margin-top:14px">⭐ 予定テンプレート</div>
     <p class="hint">よく使う予定は、予定の編集画面で「⭐ この内容をテンプレートに登録」を押すと、ここに貯まります。登録したテンプレートはカレンダー下のトレイにボタンが出て、選んだ日にワンタップで入れられます（同じタイトルで登録すると上書きされます）。</p>
     <div id="tplList"></div>
@@ -623,10 +623,10 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
     <div id="evTimes" style="display:none">
       <div class="ev-dates">
-        <input type="date" id="evDay">
+        <span style="font-weight:800;color:var(--sub)">開始</span><input type="date" id="evDay"><input type="time" id="evStartTime">
       </div>
       <div class="ev-dates" style="margin-top:8px">
-        <input type="time" id="evStartTime"><span style="font-weight:800;color:var(--sub)">〜</span><input type="time" id="evEndTime">
+        <span style="font-weight:800;color:var(--sub)">終了</span><input type="date" id="evEndDay"><input type="time" id="evEndTime">
       </div>
     </div>
     <h4>📍 場所（地図）</h4>
@@ -1687,6 +1687,7 @@ function openEventEditor(opts){
   $("evMemo").value = e ? (e.memo || "") : "";
   $("evAllDay").checked = e ? (e.allDay !== false) : true;
   $("evDay").value = e ? e.start : (opts.date || todayKey);
+  $("evEndDay").value = e ? (e.end || e.start) : (opts.date || todayKey);
   $("evStartTime").value = e && e.st ? e.st : "09:00";
   $("evEndTime").value = e && e.et ? e.et : "10:00";
   syncEvTimes();
@@ -1705,6 +1706,8 @@ function syncEvTimes(){
 function evAutoEnd(){
   const st = $("evStartTime").value;
   if(!st) return;
+  /* 複数日予定（ホテル等）は終了時刻を勝手に変えない */
+  if($("evEndDay").value && $("evDay").value && $("evEndDay").value > $("evDay").value) return;
   const parts = st.split(":");
   let mins = Number(parts[0])*60 + Number(parts[1]||0) + 60;
   if(mins > 23*60+59) mins = 23*60+59;
@@ -1714,9 +1717,10 @@ $("evStartTime").addEventListener("input", evAutoEnd);
 $("evStartTime").addEventListener("change", evAutoEnd);
 $("evAllDay").addEventListener("change", ()=>{
   if($("evAllDay").checked){
-    if($("evDay").value){ $("evStart").value = $("evDay").value; $("evEnd").value = $("evDay").value; }
+    if($("evDay").value){ $("evStart").value = $("evDay").value; $("evEnd").value = $("evEndDay").value || $("evDay").value; }
   }else{
     $("evDay").value = $("evStart").value || todayKey;
+    $("evEndDay").value = $("evEnd").value || $("evDay").value;
   }
   syncEvTimes();
 });
@@ -1741,24 +1745,33 @@ function buildEvPickers(){
     cp.appendChild(b);
   });
 }
-$("evSaveBtn").addEventListener("click", ()=>{
-  const title = $("evTitle").value.trim();
-  if(!title){ toast("タイトルを入れてね ✏"); $("evTitle").focus(); return; }
-  const place = $("evPlace").value.trim();
-  const memo = $("evMemo").value.trim();
+/* 編集画面の期間を読む。時刻付きは開始日・開始時刻〜終了日・終了時刻。
+   終了が開始より前なら自動補正（終了日=開始日、同日で終了時刻<=開始時刻なら+1時間）。
+   複数日なら終了時刻が開始時刻より早くてもよい（ホテル21:00〜翌10:00等）。 */
+function evPeriod(){
   const allDay = $("evAllDay").checked;
   let st, en;
   if(allDay){
     st = $("evStart").value || todayKey; en = $("evEnd").value || st;
     if(en < st){ const t = st; st = en; en = t; }
   }else{
-    st = en = $("evDay").value || todayKey;
+    st = $("evDay").value || todayKey;
+    en = $("evEndDay").value || st;
+    if(en < st) en = st;
   }
   let stm = $("evStartTime").value || "09:00", etm = $("evEndTime").value || "10:00";
-  if(!allDay && etm <= stm){
-    const [h, m] = stm.split(":").map(Number);
-    etm = h >= 23 ? "23:59" : String(h + 1).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+  if(!allDay && en === st && etm <= stm){
+    const [hh, mm] = stm.split(":").map(Number);
+    etm = hh >= 23 ? "23:59" : String(hh + 1).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
   }
+  return {allDay, st, en, stm, etm};
+}
+$("evSaveBtn").addEventListener("click", ()=>{
+  const title = $("evTitle").value.trim();
+  if(!title){ toast("タイトルを入れてね ✏"); $("evTitle").focus(); return; }
+  const place = $("evPlace").value.trim();
+  const memo = $("evMemo").value.trim();
+  const {allDay, st, en, stm, etm} = evPeriod();
   if(evEditId){
     const e = state.events.find(x=>x.id===evEditId);
     if(e){ e.title = title; e.icon = evIcon; e.color = evColor; e.start = st; e.end = en; e.place = place; e.memo = memo; e.allDay = allDay; e.st = allDay ? "" : stm; e.et = allDay ? "" : etm; e.updatedAt = Date.now(); }
@@ -1808,12 +1821,7 @@ $("stampOrderReset").addEventListener("click", ()=>{
 $("evTplBtn").addEventListener("click", ()=>{
   const title = $("evTitle").value.trim();
   if(!title){ toast("タイトルを入れてね ✏"); $("evTitle").focus(); return; }
-  const allDay = $("evAllDay").checked;
-  let stm = $("evStartTime").value || "09:00", etm = $("evEndTime").value || "10:00";
-  if(!allDay && etm <= stm){
-    const [h, m] = stm.split(":").map(Number);
-    etm = h >= 23 ? "23:59" : String(h + 1).padStart(2, "0") + ":" + String(m).padStart(2, "0");
-  }
+  const {allDay, stm, etm} = evPeriod();
   const tpl = {id:"t"+Date.now().toString(36), title:title, icon:evIcon, color:evColor, allDay:allDay, st:allDay ? "" : stm, et:allDay ? "" : etm, place:$("evPlace").value.trim(), memo:$("evMemo").value.trim()};
   state.templates = state.templates || [];
   const ix = state.templates.findIndex(x=>x.title === title);
@@ -1863,14 +1871,7 @@ function googleCalUrl(title, st, en, place, memo, allDay, stTime, etTime){
 $("evGoogleBtn").addEventListener("click", ()=>{
   const title = $("evTitle").value.trim();
   if(!title){ toast("タイトルを入れてね ✏"); $("evTitle").focus(); return; }
-  const allDay = $("evAllDay").checked;
-  let st, en;
-  if(allDay){
-    st = $("evStart").value || todayKey; en = $("evEnd").value || st;
-    if(en < st){ const t = st; st = en; en = t; }
-  }else{
-    st = en = $("evDay").value || todayKey;
-  }
+  const {allDay, st, en} = evPeriod();
   window.open(googleCalUrl(title, st, en, $("evPlace").value.trim(), $("evMemo").value.trim(), allDay, allDay ? "" : ($("evStartTime").value || "09:00"), allDay ? "" : ($("evEndTime").value || "10:00")), "_blank");
 });
 $("icsBtn").addEventListener("click", ()=>{
@@ -2521,11 +2522,16 @@ async function gSyncRun(quiet){
   }
 }
 function gSync(){ return gSyncRun(false); }
-/* アプリを開いたときの自動同期（一度でも連携したことがある場合だけ、静かに試みる） */
-let gAutoTried = false;
+/* 自動同期：起動時と、アプリが前面に戻ったとき（一度でも連携したことがある場合だけ、静かに試みる）。
+   前回自動同期から60秒未満はスキップ（連打防止）。許可が切れていてもブラウザは開かず、
+   設定画面の案内（gAutoNote）だけ出す。手動ボタンは従来どおり。 */
+let gAutoLastAt = 0;
 async function gAutoSync(){
-  if(gAutoTried) return; gAutoTried = true;
   if(!state.gSyncAt) return;
+  if(gSyncRunning) return;
+  const nowMs = Date.now();
+  if(nowMs - gAutoLastAt < 60000) return;
+  gAutoLastAt = nowMs;
   if(typeof navigator !== "undefined" && navigator.onLine === false) return;
   if(isNativeApp()){
     /* アプリ版の自動同期は、有効な許可の控えがあるときだけ静かに行う（ブラウザは開かない） */
@@ -2537,6 +2543,10 @@ async function gAutoSync(){
   await gSyncRun(true);
 }
 $("gSyncBtn").addEventListener("click", ()=>{ gSync(); });
+/* 前面に戻ったら自動同期（開きっぱなしでもGoogle側の予定を取り込む） */
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) gAutoSync(); });
+window.addEventListener("focus", ()=>{ gAutoSync(); });
+document.addEventListener("resume", ()=>{ gAutoSync(); }, false);
 $("gDiscBtn").addEventListener("click", ()=>{
   if(isNativeApp() && window.__nativeGoogleClear){ window.__nativeGoogleClear(); }
   else if(gToken && window.google && google.accounts && google.accounts.oauth2){ try{ google.accounts.oauth2.revoke(gToken, ()=>{}); }catch(e){} }
@@ -2664,7 +2674,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v58";
+  $("appVer").textContent = n + " v59";
   applyTheme(state.settings.theme || "blue");
 }
 /* 保存済みの名前を名前欄へ表示する（旧既定値「たかし」は空欄表示） */
