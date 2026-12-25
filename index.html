@@ -533,7 +533,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     </div>
   </div>
 
-  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v57</span></footer>
+  <footer class="note">データはこの端末の中だけに保存されます<br>ときどきバックアップ保存をしておくと安心です<br><span id="appVer">まるっとカレンダー v58</span></footer>
 </div>
 
 <!-- 設定画面 -->
@@ -573,7 +573,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
       <button id="gSyncBtn">🔄 Googleと同期する</button>
       <button id="gDiscBtn" style="display:none">連携を解除</button>
     </div>
-    <p class="hint">一度「同期する」を押して連携すると、次からはアプリを開いたときに自動で同期を試みます（許可を更新できないときは、もう一度ボタンを押してください）。同期の範囲は、メインのカレンダーの予定（過去3か月〜1年先）です。アプリで作った予定はアプリの内容が優先、Googleで作った予定はGoogleの内容が優先されます。Googleの繰り返し予定は取り込みのみです。</p>
+    <p class="hint">一度「同期する」を押して連携すると、次からはアプリを開いたときに自動で同期を試みます（許可を更新できないときは、もう一度ボタンを押してください）。同期の範囲は、メインのカレンダーの予定（過去3か月〜1年先）です。予定を両方で直したときは、最後に直した方の内容が優先されます。Googleの繰り返し予定は取り込みのみです。</p>
     <div class="picker-lbl" style="margin-top:14px">⭐ 予定テンプレート</div>
     <p class="hint">よく使う予定は、予定の編集画面で「⭐ この内容をテンプレートに登録」を押すと、ここに貯まります。登録したテンプレートはカレンダー下のトレイにボタンが出て、選んだ日にワンタップで入れられます（同じタイトルで登録すると上書きされます）。</p>
     <div id="tplList"></div>
@@ -1761,9 +1761,9 @@ $("evSaveBtn").addEventListener("click", ()=>{
   }
   if(evEditId){
     const e = state.events.find(x=>x.id===evEditId);
-    if(e){ e.title = title; e.icon = evIcon; e.color = evColor; e.start = st; e.end = en; e.place = place; e.memo = memo; e.allDay = allDay; e.st = allDay ? "" : stm; e.et = allDay ? "" : etm; }
+    if(e){ e.title = title; e.icon = evIcon; e.color = evColor; e.start = st; e.end = en; e.place = place; e.memo = memo; e.allDay = allDay; e.st = allDay ? "" : stm; e.et = allDay ? "" : etm; e.updatedAt = Date.now(); }
   }else{
-    state.events.push({id:"e"+Date.now().toString(36)+Math.floor(Math.random()*999), title:title, icon:evIcon, color:evColor, start:st, end:en, place:place, memo:memo, allDay:allDay, st:allDay ? "" : stm, et:allDay ? "" : etm});
+    state.events.push({id:"e"+Date.now().toString(36)+Math.floor(Math.random()*999), title:title, icon:evIcon, color:evColor, start:st, end:en, place:place, memo:memo, allDay:allDay, st:allDay ? "" : stm, et:allDay ? "" : etm, updatedAt:Date.now()});
   }
   save(); renderAll(); closeEventEditor();
 });
@@ -2050,7 +2050,7 @@ function attachDrag(el, it){
 /* トレイアイコンを日へ即反映（編集画面は開かない） */
 function applyTrayItem(it, key){
   selKey = key; lastDayKey = key;
-  state.events.push({id:"e"+Date.now().toString(36)+Math.floor(Math.random()*999), title:it.name, icon:it.id, color:iconColor(it.id), start:key, end:key, place:"", memo:""});
+  state.events.push({id:"e"+Date.now().toString(36)+Math.floor(Math.random()*999), title:it.name, icon:it.id, color:iconColor(it.id), start:key, end:key, place:"", memo:"", updatedAt:Date.now()});
   save(); renderAll();
 }
 /* 予定テンプレート：トレイのチップ列と設定の一覧を描く */
@@ -2098,7 +2098,7 @@ function applyTemplate(t){
   const key = selKey || todayKey;
   selKey = key; lastDayKey = key;
   const timed = t.allDay === false;
-  state.events.push({id:"e"+Date.now().toString(36)+Math.floor(Math.random()*999), title:t.title, icon:t.icon||"", color:t.color||"#f4528b", start:key, end:key, place:t.place||"", memo:t.memo||"", allDay:!timed, st:timed ? (t.st||"09:00") : "", et:timed ? (t.et||"10:00") : ""});
+  state.events.push({id:"e"+Date.now().toString(36)+Math.floor(Math.random()*999), title:t.title, icon:t.icon||"", color:t.color||"#f4528b", start:key, end:key, place:t.place||"", memo:t.memo||"", allDay:!timed, st:timed ? (t.st||"09:00") : "", et:timed ? (t.et||"10:00") : "", updatedAt:Date.now()});
   save(); renderAll();
   toast("「" + t.title + "」を入れました ⭐");
 }
@@ -2308,6 +2308,7 @@ function attachChipDrag(chip, e, dayKey){
         const delta = diffDays(parseKey(dayKey), parseKey(dropKey));
         e.start = dkey(addDays(parseKey(e.start), delta));
         e.end = dkey(addDays(parseKey(e.end), delta));
+        e.updatedAt = Date.now();
         selKey = dropKey; lastDayKey = dropKey;
         save(); renderAll();
         toast("予定を " + fmtJP(parseKey(e.start)) + " に移動しました 📅");
@@ -2398,12 +2399,33 @@ function gToLocal(ge){
     t.start = ge.start.dateTime.slice(0,10);
     t.st = ge.start.dateTime.slice(11,16);
     if(ge.end && ge.end.dateTime){
-      const ed = ge.end.dateTime.slice(0,10);
-      t.et = ed > t.start ? "23:59" : ge.end.dateTime.slice(11,16);
-    }else t.et = t.st;
-    t.end = t.start;
+      t.end = ge.end.dateTime.slice(0,10);
+      t.et = ge.end.dateTime.slice(11,16);
+      if(t.end < t.start){ t.end = t.start; }
+    }else{ t.et = t.st; t.end = t.start; }
   }else return null;
   return t;
+}
+/* 同期の競合解決：更新時刻の新しい方を採用する。
+   ローカルは updatedAt（作成・編集時に記録）、Googleは ge.updated。
+   updatedAt のない既存データは、タイトル・アイコン・色を保持したまま
+   日付範囲などGoogle側を取り込む（複数日予定が開始日だけになる不具合の救済）。
+   戻り値 true = Google側を取り込んだ */
+function gMergeLocal(loc, conv, ge){
+  const gUp = Date.parse(ge.updated || "") || 0;
+  const lUp = Number(loc.updatedAt) || 0;
+  if(lUp && gUp && lUp > gUp) return false; // ローカルが新しい→送信側で上書き
+  if(!lUp){
+    // 既存データ救済：タイトル・アイコン・色は保持、日付・時刻はGoogleに揃える
+    loc.start = conv.start; loc.end = conv.end; loc.allDay = conv.allDay; loc.st = conv.st; loc.et = conv.et;
+    if(!loc.place) loc.place = conv.place;
+    if(!loc.memo) loc.memo = conv.memo;
+  }else{
+    loc.title = conv.title; loc.start = conv.start; loc.end = conv.end;
+    loc.place = conv.place; loc.memo = conv.memo; loc.allDay = conv.allDay; loc.st = conv.st; loc.et = conv.et;
+  }
+  if(gUp) loc.updatedAt = gUp;
+  return true;
 }
 let gAutoNote = "";
 let gSyncRunning = false;
@@ -2452,26 +2474,32 @@ async function gSyncRun(quiet){
     Object.values(gmap).forEach(ge=>{
       const conv = gToLocal(ge); if(!conv) return;
       const loc = state.events.find(x=>x.gid === ge.id);
-      if(loc){
-        if(loc.src === "g"){ loc.title = conv.title; loc.start = conv.start; loc.end = conv.end; loc.place = conv.place; loc.memo = conv.memo; loc.allDay = conv.allDay; loc.st = conv.st; loc.et = conv.et; }
-        return;
-      }
+      if(loc){ if(gMergeLocal(loc, conv, ge)) pulled++; return; }
       const adopt = state.events.find(x=>!x.gid && x.title === conv.title && x.start === conv.start && (x.allDay === false) === (conv.allDay === false));
-      if(adopt){ adopt.gid = ge.id; return; }
-      state.events.push({ id: "e" + Date.now().toString(36) + Math.floor(Math.random()*999999), title: conv.title, icon: "", color: "#5b9bd5", start: conv.start, end: conv.end, place: conv.place, memo: conv.memo, allDay: conv.allDay, st: conv.st, et: conv.et, gid: ge.id, src: "g" });
+      if(adopt){ adopt.gid = ge.id; if(gMergeLocal(adopt, conv, ge)) pulled++; return; }
+      state.events.push({ id: "e" + Date.now().toString(36) + Math.floor(Math.random()*999999), title: conv.title, icon: "", color: "#5b9bd5", start: conv.start, end: conv.end, place: conv.place, memo: conv.memo, allDay: conv.allDay, st: conv.st, et: conv.et, gid: ge.id, src: "g", updatedAt: Date.parse(ge.updated || "") || Date.now() });
       pulled++;
     });
     for(const e of state.events){
-      if(e.src === "g") continue;
+      if(e.src === "g" && !(Number(e.updatedAt) > (Date.parse((gmap[e.gid] || {}).updated || "") || 0))) continue;
+      const ge = e.gid ? gmap[e.gid] : null;
+      const gUp = ge ? (Date.parse(ge.updated || "") || 0) : 0;
+      const lUp = Number(e.updatedAt) || 0;
+      // Google側と同等か古いものは送らない（Google側の編集を上書きしない）
+      if(e.gid && ge && lUp && lUp <= gUp) continue;
+      if(e.gid && ge && !lUp) continue; // 既存データは取り込み済み
       const body = lToGoogle(e);
       if(!e.gid){
         const res = await gFetch("calendars/primary/events", "POST", body);
         if(res && res.id) e.gid = res.id;
+        if(res && res.updated) e.updatedAt = Date.parse(res.updated) || e.updatedAt;
         pushed++;
       }else{
-        try{ await gFetch("calendars/primary/events/" + encodeURIComponent(e.gid), "PUT", body); }
-        catch(err){
-          if(/404|410/.test(err.message)){ const res = await gFetch("calendars/primary/events", "POST", body); if(res && res.id) e.gid = res.id; }
+        try{
+          const res = await gFetch("calendars/primary/events/" + encodeURIComponent(e.gid), "PUT", body);
+          if(res && res.updated) e.updatedAt = Date.parse(res.updated) || e.updatedAt;
+        }catch(err){
+          if(/404|410/.test(err.message)){ const res = await gFetch("calendars/primary/events", "POST", body); if(res && res.id) e.gid = res.id; if(res && res.updated) e.updatedAt = Date.parse(res.updated) || e.updatedAt; }
           else throw err;
         }
         pushed++;
@@ -2636,7 +2664,7 @@ function applyOwnerName(){
   const n = appName();
   $("appTitle").textContent = "📅 " + n;
   document.title = n;
-  $("appVer").textContent = n + " v57";
+  $("appVer").textContent = n + " v58";
   applyTheme(state.settings.theme || "blue");
 }
 /* 保存済みの名前を名前欄へ表示する（旧既定値「たかし」は空欄表示） */
